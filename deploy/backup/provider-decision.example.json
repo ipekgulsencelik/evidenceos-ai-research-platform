@@ -1,0 +1,38 @@
+{
+  "_warning": "NON-DEPLOYABLE: select and review provider, region, services, owners and budget before using; this file MUST fail preflight.",
+  "schema_version": 1,
+  "decision_status": "draft",
+  "environment": "staging",
+  "provider": "UNSELECTED",
+  "region": "UNSELECTED",
+  "services": {
+    "postgres": "UNSELECTED",
+    "backup": "UNSELECTED",
+    "immutable_copy": "UNSELECTED",
+    "keys": "UNSELECTED",
+    "observability": "UNSELECTED"
+  },
+  "owners": {
+    "platform_owner": "UNASSIGNED",
+    "security_reviewer": "UNASSIGNED",
+    "data_custodian": "UNASSIGNED"
+  },
+  "review": {
+    "budget_currency": "TRY",
+    "monthly_budget_ceiling": null,
+    "residency_review_ticket": "UNASSIGNED",
+    "provider_decision_ticket": "UNASSIGNED"
+  },
+  "controls": {
+    "private_postgres_endpoint": true,
+    "separate_backup_failure_domain": true,
+    "immutable_copy_separate_from_pitr": true,
+    "independent_restore_principal": true,
+    "independent_kms_recovery": true,
+    "least_privilege_observer": true,
+    "synthetic_staging_first": true,
+    "separate_restore_target": true,
+    "alert_delivery_acceptance_required": true,
+    "pitr_restore_rehearsal_required": true
+  }
+}
