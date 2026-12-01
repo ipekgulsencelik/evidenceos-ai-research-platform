@@ -1,0 +1,49 @@
+# EvidenceOS master development roadmap
+
+The five phases below define the product scope. Security, SOLID, Clean Architecture and automated quality checks apply throughout. Status describes repository capabilities, not production approval or a measured percentage.
+
+## Phase 1 — Foundation and academic search
+
+**Deliverable:** A working web application that searches real papers and displays source-backed metadata.
+
+Implemented: repository, modular architecture, FastAPI, Next.js, PostgreSQL, OpenAlex, Crossref DOI comparison, local/OIDC identity and project memberships, baseline automated tests.
+
+Remaining: account lifecycle and administrative acceptance criteria; end-to-end acceptance of the academic discovery workflow.
+
+## Phase 2 — Academic research intelligence
+
+**Deliverable:** A usable thesis research assistant with source-grounded PDF analysis, literature matrix, findings comparison, claim assessment and citation export.
+
+Implemented: PDF passage retrieval, consent-gated literature extraction, review matrix, research workspace and library, CSV export, source-limited methodology and quality review previews.
+
+Current increment: browser-local RIS/BibTeX partial metadata export (PR #58). Remaining: richer bibliographic metadata, APA 7/Vancouver, reference-manager import tests, OCR/hybrid retrieval where justified, scientifically evaluated claim support and reproducible research workflow acceptance. A matching quotation is not proof of a scientific claim.
+
+[PDF intelligence](pdf-document-intelligence.md) · [Literature intelligence](scientific-literature-intelligence.md) · [Bibliography export](bibliography-export.md).
+
+## Phase 3 — Legal research
+
+**Deliverable:** One platform with academic and legal research modes.
+
+Planned: permission-compliant legislation and judgment sources, legal citation checks, article analysis, judgment comparison, temporal version tracking and source-backed legal reports. No live legal research module is claimed.
+
+Acceptance: verified source permissions, jurisdiction and effective-date provenance, historical version tests, citation accuracy and human review boundaries.
+
+## Phase 4 — Advanced AI intelligence
+
+**Deliverable:** Multi-agent research workflows, knowledge graph, research-gap suggestions and detailed evidence maps.
+
+Existing precursor: source-limited semantic gap comparison. Planned: orchestration, graph provenance, evidence mapping, retrieval and evaluation. Acceptance requires measurable quality, traceable source references, bounded execution, cost controls and human review of tentative gaps.
+
+## Phase 5 — Enterprise production hardening
+
+**Deliverable:** A release evaluated against measurable pre-production acceptance criteria.
+
+Existing: OIDC/PKCE, project RBAC, access audit foundation, Redis rate limits, browser protections, request body guard, local ingress and synthetic recovery checks, CI quality gates and offline release preflight.
+
+Remaining: locked Python dependencies, SBOM and signed provenance, real isolated staging, secret management, tenant isolation verification, encrypted managed backup/PITR, monitoring, resilience/load tests, independent security review and release approval.
+
+The detailed [production readiness checklist](production-readiness.md) and [supply-chain hardening gates](supply-chain-hardening.md) govern release decisions. Never infer public production readiness from local tests.
+
+## Documentation policy
+
+Update root README, affected module guides, API/architecture notes and this roadmap when functionality or scope changes. Record CI evidence with exact commit and run ID in [VERIFICATION.md](../VERIFICATION.md). Distinguish implementation from verification, previews from validated features, and planned work from completed work.
