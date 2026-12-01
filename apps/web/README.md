@@ -62,3 +62,5 @@ See [scientific literature intelligence](../../docs/scientific-literature-intell
 ## Further documentation
 
 [Research workspace](../../docs/research-workspace.md) · [Research library](../../docs/research-library-gap-analysis.md) · [OIDC browser login](../../docs/oidc-browser-pkce.md) · [Master roadmap](../../docs/roadmap.md).
+
+The bibliography engine uses separate RIS and BibTeX strategies behind an internal typed registry. Existing export formats and download behavior remain unchanged. Author display names remain unsplit.
