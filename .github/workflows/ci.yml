@@ -182,6 +182,9 @@ jobs:
       - name: Verify opt-in signed HTTPS webhook with fake receiver (no network)
         run: |
           python -m unittest discover -s scripts -p 'test_backup_alert_https_webhook.py' -v
+      - name: Validate offline signed webhook receiver and proof-gated receipt
+        run: |
+          python -m unittest discover -s scripts -p 'test_backup_alert_webhook_receiver.py' -v
       - name: Build API image
         run: docker build -t evidenceos-api:ci apps/api
       - name: Verify synthetic encrypted backup and separate PostgreSQL restore
