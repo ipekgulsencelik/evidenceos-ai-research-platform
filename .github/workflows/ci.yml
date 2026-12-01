@@ -176,6 +176,9 @@ jobs:
       - name: Validate isolated SQLite delivery lease retries and dead letters
         run: |
           python -m unittest discover -s scripts -p 'test_backup_alert_delivery.py' -v
+      - name: Validate isolated backup delivery worker transport contract
+        run: |
+          python -m unittest discover -s scripts -p 'test_backup_alert_delivery_worker.py' -v
       - name: Build API image
         run: docker build -t evidenceos-api:ci apps/api
       - name: Verify synthetic encrypted backup and separate PostgreSQL restore
