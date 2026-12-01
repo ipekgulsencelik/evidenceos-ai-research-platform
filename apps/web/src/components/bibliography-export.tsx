@@ -31,7 +31,7 @@ export function BibliographyExport({ works }: { works: AcademicWork[] }) {
   return (
     <section className="card panel-pad" aria-labelledby="bibliography-export-title" style={{ marginBottom: 12 }}>
       <h3 className="small-title" id="bibliography-export-title">Export bibliography</h3>
-      <p className="small-sub">Export current search results as partial metadata. Duplicate identifiers are removed. Journal details and DOI verification status are not inferred; review imported references before citing.</p>
+      <p className="small-sub">Export current search results as partial metadata. Duplicate identifiers are removed. Available journal details are included; missing metadata and DOI verification status are not inferred; review imported references before citing.</p>
       <label className="field-label" htmlFor="bibliography-format">Reference format</label>
       <select className="field" id="bibliography-format" value={format} onChange={event => setFormat(event.target.value === "ris" ? "ris" : "bibtex")}>
         <option value="bibtex">BibTeX (.bib)</option>
