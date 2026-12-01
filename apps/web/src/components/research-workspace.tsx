@@ -28,6 +28,7 @@ import {
 import { useRef, useState, type FormEvent } from "react";
 
 import { EvidenceReview } from "@/components/evidence-review";
+import { BibliographyExport } from "@/components/bibliography-export";
 
 import {
   getPublicationRange,
@@ -251,6 +252,7 @@ export function ResearchWorkspace() {
             <section aria-labelledby="results-heading">
               <div className="section-heading"><div><h2 id="results-heading">Research results</h2><p>{searchState === "success" ? `Showing records for “${previousQuery}”` : "Live academic records with source links"}</p></div><span className="count-pill">{searchState === "success" ? `${works.length} results` : "OpenAlex"}</span></div>
               {searchState === "success" && <div className="stats-row"><div className="stat-card"><div className="stat-label">Sources found</div><div className="stat-value">{works.length}</div><div className="stat-note">Current search</div></div><div className="stat-card"><div className="stat-label">With DOI</div><div className="stat-value">{doiCount}</div><div className="stat-note">Metadata identifiers</div></div><div className="stat-card"><div className="stat-label">Publication years</div><div className="stat-value">{getPublicationRange(works)}</div><div className="stat-note">Among returned results</div></div></div>}
+              {searchState === "success" && works.length > 0 && <BibliographyExport works={works} />}
               <div className="card" aria-live="polite">
                 {searchState === "loading" ? <div className="empty-state"><div className="empty-icon"><LoaderCircle className="spinner" size={25} /></div><strong>Searching academic records…</strong><p>Requesting sources from OpenAlex.</p></div>
                   : searchState === "success" && works.length > 0 ? works.map((work) => <WorkCard key={work.source_id} work={work} onVerify={chooseForVerification} onReview={chooseForReview} />)
