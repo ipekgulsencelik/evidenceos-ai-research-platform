@@ -1,3 +1,11 @@
 # EvidenceOS API
 
 Python package for the EvidenceOS modular monolith. See the repository root `README.md` for local and Docker instructions.
+
+## Capabilities and boundaries
+
+The API provides OpenAlex search, Crossref DOI checks, PDF passage retrieval, consent-gated AI analysis, project persistence and membership authorization. Optional OIDC and Redis rate limiting are configured through environment settings. See [API overview](../../docs/api/README.md) and [architecture](../../docs/architecture/README.md).
+
+Bibliography downloads use existing academic search metadata entirely in the browser; no new API route or migration is required.
+
+Run from this directory: `uv sync`, `uv run ruff check .`, `uv run mypy`, and `uv run pytest --cov=evidenceos --cov-fail-under=80`. Python lockfile enforcement remains pending; see [supply-chain hardening](../../docs/supply-chain-hardening.md). Do not use production or personal research databases for tests.
