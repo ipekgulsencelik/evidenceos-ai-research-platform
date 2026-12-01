@@ -44,30 +44,35 @@ def _decode_outbox(payload: str) -> dict[str, Any]:
         raise ValueError("Corrupted outbox record") from exc
     if not isinstance(item, dict) or set(item) != _OUTBOX_KEYS:
         raise ValueError("Corrupted outbox record")
+    action, severity = item.get("action"), item.get("severity")
     if (
         item.get("event") != "evidenceos.backup.alert.notification_candidate"
-        or item.get("action") not in OUTBOX_ACTIONS
+        or not isinstance(action, str)
+        or action not in OUTBOX_ACTIONS
         or item.get("release_decision") != "block_release"
         or item.get("assurance") != "self_reported_untrusted"
-        or item.get("severity") not in {"critical", "warning", "none"}
+        or not isinstance(severity, str)
+        or severity not in {"critical", "warning", "none"}
     ):
         raise ValueError("Corrupted outbox record")
     families, reasons = item.get("families"), item.get("reason_codes")
     if (
         not isinstance(families, list)
-        or not families
+        or len(families) > len(SEVERITY)
         or not all(isinstance(x, str) and x in SEVERITY for x in families)
         or len(families) != len(set(families))
         or not isinstance(reasons, list)
-        or not reasons
         or len(reasons) > 50
         or not all(isinstance(x, str) and _REASON.fullmatch(x) for x in reasons)
         or len(reasons) != len(set(reasons))
     ):
-        # A recovery candidate can have no current reasons, unlike a new
-        # incident. It is still an untrusted notification, not a resolution.
-        if item.get("action") != "recovery_candidate" or reasons != []:
-            raise ValueError("Corrupted outbox record")
+        raise ValueError("Corrupted outbox record")
+    if action == "recovery_candidate":
+        # A recovery candidate is unverified, never an incident resolution.
+        if families or reasons or severity != "none":
+            raise ValueError("Corrupted recovery candidate")
+    elif not families or not reasons or severity == "none":
+        raise ValueError("Corrupted firing candidate")
     return item
 
 
