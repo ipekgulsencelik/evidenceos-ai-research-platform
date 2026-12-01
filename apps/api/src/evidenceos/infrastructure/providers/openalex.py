@@ -5,7 +5,7 @@ from typing import Any
 
 import httpx
 
-from evidenceos.domain.entities.academic import AcademicWork, normalize_doi
+from evidenceos.domain.entities.academic import AcademicAuthor, AcademicWork, normalize_doi
 from evidenceos.domain.errors import AcademicConfigurationError, AcademicProviderError, InvalidDoi
 
 
@@ -14,6 +14,27 @@ def _optional_text(value: object, limit: int) -> str | None:
         return None
     cleaned = " ".join(value.split())
     return cleaned if cleaned and len(cleaned) <= limit else None
+
+
+def _parse_authors(value: object) -> tuple[AcademicAuthor, ...]:
+    if not isinstance(value, list):
+        return ()
+    authors: list[AcademicAuthor] = []
+    for entry in value:
+        author = entry.get("author") if isinstance(entry, dict) else None
+        if not isinstance(author, dict):
+            continue
+        name = _optional_text(author.get("display_name"), 500)
+        if name is None:
+            continue
+        authors.append(
+            AcademicAuthor(
+                display_name=name,
+                source_id=_optional_text(author.get("id"), 255),
+                orcid=_optional_text(author.get("orcid"), 255),
+            )
+        )
+    return tuple(authors)
 
 
 class OpenAlexSearchAdapter:
@@ -53,16 +74,8 @@ class OpenAlexSearchAdapter:
         if isinstance(raw_doi, str):
             with suppress(InvalidDoi):
                 doi = normalize_doi(raw_doi)
-        authorships = item.get("authorships") or []
-        if not isinstance(authorships, list):
-            authorships = []
-        authors = tuple(
-            author["author"]["display_name"]
-            for author in authorships
-            if isinstance(author, dict)
-            and isinstance(author.get("author"), dict)
-            and isinstance(author["author"].get("display_name"), str)
-        )
+        author_details = _parse_authors(item.get("authorships"))
+        authors = tuple(author.display_name for author in author_details)
         year = item.get("publication_year")
         location = item.get("primary_location")
         source = location.get("source") if isinstance(location, dict) else None
@@ -86,4 +99,5 @@ class OpenAlexSearchAdapter:
             issue=_optional_text(biblio.get("issue"), 80),
             first_page=_optional_text(biblio.get("first_page"), 80),
             last_page=_optional_text(biblio.get("last_page"), 80),
+            author_details=author_details,
         )
