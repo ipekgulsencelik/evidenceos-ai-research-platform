@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from socket import socket
-from typing import Any, Type
+from typing import Any
 
 from backup_alert_webhook_receiver import ReceiverReply, SQLiteSignedWebhookReceiver
 
@@ -67,6 +67,9 @@ def create_loopback_webhook_server(
             self._reply(code)
 
         def _reply(self, status: int, body: bytes = b"", headers: dict[str, str] | None = None) -> None:
+            if any(key != "X-EvidenceOS-Receipt" for key in (headers or {})):
+                # Validate before writing response bytes.
+                status, body, headers = 503, b"", None
             self.send_response_only(status)
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Content-Type-Options", "nosniff")
@@ -75,11 +78,6 @@ def create_loopback_webhook_server(
             if body:
                 self.send_header("Content-Type", "application/json")
             for key, value in (headers or {}).items():
-                if key != "X-EvidenceOS-Receipt":
-                    # Only a single fixed response header may be supplied
-                    # by the injected receiver; block arbitrary headers.
-                    self._reply(500)
-                    return
                 self.send_header(key, value)
             self.end_headers()
             self.close_connection = True
