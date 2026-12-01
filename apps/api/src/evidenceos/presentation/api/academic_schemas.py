@@ -12,6 +12,12 @@ class AcademicWorkResponse(BaseModel):
     publication_year: int | None
     authors: list[str]
     source_url: str
+    publication_type: str | None = None
+    journal: str | None = None
+    volume: str | None = None
+    issue: str | None = None
+    first_page: str | None = None
+    last_page: str | None = None
 
     @classmethod
     def from_entity(cls, entity: AcademicWork) -> "AcademicWorkResponse":
@@ -22,6 +28,12 @@ class AcademicWorkResponse(BaseModel):
             publication_year=entity.publication_year,
             authors=list(entity.authors),
             source_url=entity.source_url,
+            publication_type=entity.publication_type,
+            journal=entity.journal,
+            volume=entity.volume,
+            issue=entity.issue,
+            first_page=entity.first_page,
+            last_page=entity.last_page,
         )
 
 

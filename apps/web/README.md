@@ -7,7 +7,7 @@ A responsive Next.js / TypeScript / Tailwind CSS workspace backed by the existin
 - Live OpenAlex academic search (`query`, `limit`), author/year/DOI/source details.
 - Crossref DOI metadata verification with optional expected title.
 - Result-level **Verify DOI** shortcut that prefills the verification form.
-- Browser-local RIS and BibTeX downloads of up to 25 current search results, with duplicate identifiers removed. Generic partial records require manual metadata review; APA/Vancouver and reference-manager import acceptance remain pending. See [bibliography export](../../docs/bibliography-export.md).
+- Browser-local RIS and BibTeX downloads of up to 25 current search results, with duplicate identifiers removed. Available journal, volume, issue and page details are included; partial records require manual metadata review; APA/Vancouver and reference-manager import acceptance remain pending. See [bibliography export](../../docs/bibliography-export.md).
 - Explicit loading, empty, offline, provider failure, and validation states.
 - No fake results, no credentials sent to the browser, and no scientific claim verification assertions.
 - Browser calls use same-origin Next.js API route handlers that forward requests to the existing FastAPI service. `BACKEND_API_URL` is server-side only.

@@ -6,6 +6,12 @@ export interface AcademicWork {
   publication_year: number | null;
   authors: string[];
   source_url: string;
+  publication_type?: string | null;
+  journal?: string | null;
+  volume?: string | null;
+  issue?: string | null;
+  first_page?: string | null;
+  last_page?: string | null;
 }
 
 export type CitationStatus = "verified" | "title_mismatch" | "not_found_in_crossref";

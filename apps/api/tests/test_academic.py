@@ -213,3 +213,38 @@ def test_invalid_doi_api(academic_client: TestClient) -> None:
         "/api/v1/academic/citations/verify", json={"doi": "invalid-doi"}
     )
     assert response.status_code == 422
+
+
+def test_openalex_bibliographic_metadata() -> None:
+    work = OpenAlexSearchAdapter._parse_work(
+        {
+            "id": "https://openalex.org/W2",
+            "title": "Example",
+            "type": "article",
+            "primary_location": {"source": {"type": "journal", "display_name": "Example Journal"}},
+            "biblio": {"volume": "12", "issue": "3", "first_page": "e10", "last_page": "e15"},
+        }
+    )
+    assert work is not None
+    assert work.publication_type == "article"
+    assert work.journal == "Example Journal"
+    assert (work.volume, work.issue, work.first_page, work.last_page) == ("12", "3", "e10", "e15")
+
+
+def test_openalex_missing_or_malformed_bibliographic_metadata() -> None:
+    work = OpenAlexSearchAdapter._parse_work(
+        {
+            "id": "https://openalex.org/W3",
+            "title": "Example",
+            "type": [],
+            "primary_location": {"source": {"type": "repository", "display_name": "Archive"}},
+            "biblio": {"volume": 3, "issue": " ", "first_page": "x" * 81},
+        }
+    )
+    assert work is not None
+    assert work.publication_type is None
+    assert work.journal is None
+    assert work.volume is None
+    assert work.issue is None
+    assert work.first_page is None
+    assert work.last_page is None

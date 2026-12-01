@@ -15,6 +15,12 @@ class AcademicWork:
     publication_year: int | None
     authors: tuple[str, ...]
     source_url: str
+    publication_type: str | None = None
+    journal: str | None = None
+    volume: str | None = None
+    issue: str | None = None
+    first_page: str | None = None
+    last_page: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
