@@ -80,6 +80,10 @@ def _database_checks(provider: str, after: dict[str, Any],
             errors.append("plan.database.unknown_security_field")
 
     required("deletion_protection", True)
+    if provider in ("aws", "azure"):
+        tags = after.get("tags")
+        if not isinstance(tags, dict) or tags.get("environment") != "staging":
+            errors.append("plan.database.staging_tag")
     if provider == "aws":
         required("publicly_accessible", False)
         required("storage_encrypted", True)
@@ -94,6 +98,9 @@ def _database_checks(provider: str, after: dict[str, Any],
             errors.append("plan.database.settings")
         else:
             setting = settings[0]
+            labels = setting.get("user_labels")
+            if not isinstance(labels, dict) or labels.get("environment") != "staging":
+                errors.append("plan.database.staging_tag")
             configuration = setting.get("ip_configuration")
             backup = setting.get("backup_configuration")
             if (not isinstance(configuration, list) or len(configuration) != 1
@@ -177,6 +184,15 @@ def scan_staging_plan(policy: object, decision: object, tfplan: object) -> list[
             continue
         if _public_cidr(after):
             errors.append(path + ".world_open_cidr")
+        # Terraform JSON can contain cleartext sensitive material. This
+        # scanner will never print such values and refuses obvious
+        # credential-bearing input in its visible resource attributes.
+        if any(
+            isinstance(key, str)
+            and any(term in key.lower() for term in ("password", "private_key", "secret_token", "access_key"))
+            for key in after
+        ):
+            errors.append(path + ".credential_fields")
         if unknown is not None and not isinstance(unknown, dict):
             errors.append(path + ".unknown_shape")
             continue
