@@ -1,0 +1,36 @@
+{
+  "_warning": "NON-DEPLOYABLE EXAMPLE: deliberately missing required review evidence; never commit real release credentials.",
+  "schema_version": 1,
+  "environment": "staging",
+  "status": "candidate",
+  "version": "v0.2.0-rc.1",
+  "source_commit": "UNSELECTED",
+  "ci": {
+    "workflow": "CI",
+    "run_id": 0,
+    "head_commit": "UNSELECTED",
+    "conclusion": "UNVERIFIED"
+  },
+  "images": {
+    "api": {
+      "ref": "UNPUBLISHED",
+      "rollback_ref": "UNPUBLISHED"
+    },
+    "web": {
+      "ref": "UNPUBLISHED",
+      "rollback_ref": "UNPUBLISHED"
+    }
+  },
+  "review": {
+    "platform_owner": "UNASSIGNED",
+    "security_reviewer": "UNASSIGNED",
+    "data_custodian": "UNASSIGNED",
+    "change_ticket": "UNASSIGNED"
+  },
+  "checks": {
+    "sbom_review_ticket": "UNASSIGNED",
+    "vulnerability_review_ticket": "UNASSIGNED",
+    "migration_rehearsal_ticket": "UNASSIGNED",
+    "rollback_rehearsal_ticket": "UNASSIGNED"
+  }
+}
