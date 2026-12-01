@@ -49,8 +49,18 @@ def fake_tf_plan(provider: str = "aws") -> dict[str, object]:
         "terraform_version": "1.11.0",
         "resource_drift": [],
         "output_changes": {},
+        "planned_values": {
+            "root_module": {
+                "resources": [{
+                    "address": f"{selected['database']}.staging",
+                    "mode": "managed",
+                    "type": selected["database"],
+                    "provider_name": selected["provider"],
+                }],
+            },
+        },
         "resource_changes": [{
-            "address": "module.staging.main",
+            "address": f"{selected['database']}.staging",
             "mode": "managed",
             "type": selected["database"],
             "provider_name": selected["provider"],
@@ -181,6 +191,103 @@ class StagingTerraformPlanTests(unittest.TestCase):
         codes = scan(payload)
         self.assertIn("plan.resource_changes[0].credential_fields", codes)
         self.assertNotIn("ABSOLUTE_SECRET", repr(codes))
+
+    def test_same_provider_extra_iam_resource_is_refused(self) -> None:
+        payload = fake_tf_plan()
+        addition = copy.deepcopy(payload["resource_changes"][0])
+        addition["type"] = "aws_iam_policy"
+        addition["address"] = "aws_iam_policy.unreviewed"
+        addition["change"]["after"] = {
+            "policy": '{"Statement":[{"Effect":"Allow","Action":"*","Resource":"*"}]}',
+        }
+        payload["resource_changes"].append(addition)
+        payload["planned_values"]["root_module"]["resources"].append({
+            "address": "aws_iam_policy.unreviewed",
+            "mode": "managed",
+            "type": "aws_iam_policy",
+            "provider_name": PROVIDER_RESOURCES["aws"]["provider"],
+        })
+        reasons = scan(payload)
+        self.assertIn("plan.resource_changes[1].unreviewed_resource_type", reasons)
+
+    def test_same_provider_extra_security_group_even_private_cidr_is_refused(self) -> None:
+        payload = fake_tf_plan()
+        resource = copy.deepcopy(payload["resource_changes"][0])
+        resource.update({
+            "type": "aws_security_group",
+            "address": "aws_security_group.unsafe_side_effect",
+        })
+        resource["change"]["after"] = {"ingress": [{"cidr_blocks": ["10.1.0.0/16"]}]}
+        payload["resource_changes"].append(resource)
+        self.assertIn("plan.resource_changes[1].unreviewed_resource_type", scan(payload))
+
+    def test_planned_values_must_match_changed_resources(self) -> None:
+        payload = fake_tf_plan()
+        payload.pop("planned_values")
+        self.assertIn("plan.planned_values.missing_root", scan(payload))
+
+        payload = fake_tf_plan()
+        payload["planned_values"]["root_module"]["resources"].append({
+            "address": "aws_iam_policy.hidden",
+            "mode": "managed",
+            "type": "aws_iam_policy",
+            "provider_name": PROVIDER_RESOURCES["aws"]["provider"],
+        })
+        self.assertIn("plan.planned_values_mismatch", scan(payload))
+
+        payload = fake_tf_plan()
+        payload["planned_values"]["root_module"]["resources"][0]["type"] = "aws_security_group"
+        self.assertIn("plan.planned_values_mismatch", scan(payload))
+
+    def test_nested_planned_module_identity_may_match(self) -> None:
+        payload = fake_tf_plan()
+        name = payload["resource_changes"][0]["address"]
+        identity = payload["planned_values"]["root_module"]["resources"].pop()
+        identity["address"] = "module.staging." + name
+        payload["planned_values"]["root_module"]["child_modules"] = [{
+            "address": "module.staging", "resources": [identity],
+        }]
+        payload["resource_changes"][0]["address"] = identity["address"]
+        self.assertEqual(scan(payload), [])
+
+    def test_duplicate_planned_or_change_address_is_rejected(self) -> None:
+        payload = fake_tf_plan()
+        resource = copy.deepcopy(payload["planned_values"]["root_module"]["resources"][0])
+        payload["planned_values"]["root_module"]["resources"].append(resource)
+        self.assertIn("plan.planned_values.duplicate_address", scan(payload))
+        payload = fake_tf_plan()
+        payload["resource_changes"].append(copy.deepcopy(payload["resource_changes"][0]))
+        self.assertIn("plan.resource_changes[1].duplicate_address", scan(payload))
+
+    def test_plan_containing_prior_state_requires_review(self) -> None:
+        payload = fake_tf_plan()
+        payload["prior_state"] = {
+            "format_version": "1.2",
+            "values": {"root_module": {"resources": [{"address": "aws_db_instance.old"}]}},
+        }
+        self.assertIn("plan.prior_state_requires_review", scan(payload))
+
+    def test_nested_sensitive_flags_always_require_private_review(self) -> None:
+        payload = fake_tf_plan()
+        payload["resource_changes"][0]["change"]["after_sensitive"] = {
+            "db_auth": {"password": True}
+        }
+        self.assertIn("plan.resource_changes[0].sensitive_attributes", scan(payload))
+        payload = fake_tf_plan()
+        payload["resource_changes"][0]["change"]["after_sensitive"] = {}
+        self.assertEqual(scan(payload), [])
+
+    def test_nondefault_publicly_routable_cidrs_are_rejected(self) -> None:
+        payload = fake_tf_plan()
+        payload["resource_changes"][0]["change"]["after"]["ingress"] = [
+            {"cidr_blocks": ["8.8.8.0/24", "2001:4860::/32"]}
+        ]
+        self.assertIn("plan.resource_changes[0].world_open_cidr", scan(payload))
+        payload = fake_tf_plan()
+        payload["resource_changes"][0]["change"]["after"]["ingress"] = [
+            {"cidr_blocks": ["10.0.0.0/8", "fd00::/8"]}
+        ]
+        self.assertEqual(scan(payload), [])
 
     def test_validation_does_not_mutate_inputs(self) -> None:
         payload = fake_tf_plan()

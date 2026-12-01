@@ -9,6 +9,7 @@ or print it in logs. Only synthetic examples belong in this repository.
 
 from __future__ import annotations
 
+import ipaddress
 import json
 import sys
 from pathlib import Path
@@ -57,16 +58,71 @@ def _load_bounded(path: str) -> object:
 
 
 def _public_cidr(value: object, depth: int = 0) -> bool:
-    """Inspect declared values only; unknown provider attributes still need review."""
+    """Flag publicly routable CIDRs in visible values, not only /0."""
     if depth > 20:
         return True
     if isinstance(value, str):
-        return value.strip() in _PUB_CIDRS
+        token = value.strip()
+        if token in _PUB_CIDRS:
+            return True
+        if "/" not in token:
+            return False
+        try:
+            return not ipaddress.ip_network(token, strict=False).is_private
+        except ValueError:
+            return False
     if isinstance(value, list):
         return any(_public_cidr(item, depth + 1) for item in value)
     if isinstance(value, dict):
         return any(_public_cidr(item, depth + 1) for item in value.values())
     return False
+
+
+def _marked_sensitive(value: object, depth: int = 0) -> bool:
+    """Reject explicitly sensitive leaves, including nested Terraform flags."""
+    if depth > 20:
+        return True
+    if isinstance(value, dict):
+        return any(_marked_sensitive(item, depth + 1) for item in value.values())
+    if isinstance(value, list):
+        return any(_marked_sensitive(item, depth + 1) for item in value)
+    if value is None or value is False:
+        return False
+    return True
+
+
+def _planned_resources(value: object, errors: list[str]) -> dict[str, tuple[object, object, object]]:
+    """Flatten the JSON plan's root and child modules, refusing bad shapes."""
+    identities: dict[str, tuple[object, object, object]] = {}
+
+    def walk(module: object, depth: int) -> None:
+        if depth > 16 or not isinstance(module, dict):
+            errors.append("plan.planned_values.invalid_module")
+            return
+        items = module.get("resources", [])
+        children = module.get("child_modules", [])
+        if not isinstance(items, list) or not isinstance(children, list):
+            errors.append("plan.planned_values.invalid_module")
+            return
+        for entry in items:
+            if not isinstance(entry, dict):
+                errors.append("plan.planned_values.invalid_resource")
+                continue
+            address = entry.get("address")
+            if not isinstance(address, str) or not address or len(address) > 512:
+                errors.append("plan.planned_values.invalid_resource")
+                continue
+            if address in identities:
+                errors.append("plan.planned_values.duplicate_address")
+            identities[address] = (entry.get("mode"), entry.get("type"), entry.get("provider_name"))
+        for child in children:
+            walk(child, depth + 1)
+
+    if not isinstance(value, dict) or not isinstance(value.get("root_module"), dict):
+        errors.append("plan.planned_values.missing_root")
+        return identities
+    walk(value["root_module"], 0)
+    return identities
 
 
 def _database_checks(provider: str, after: dict[str, Any],
@@ -148,11 +204,17 @@ def scan_staging_plan(policy: object, decision: object, tfplan: object) -> list[
         errors.append("plan.deferred_changes")
     if tfplan.get("errored") is not None:
         errors.append("plan.errored")
+    # A first-use staging plan must not carry existing Terraform state.
+    # Real state reconciliation needs independent review, not this guard.
+    if tfplan.get("prior_state") not in (None, {}):
+        errors.append("plan.prior_state_requires_review")
+    planned = _planned_resources(tfplan.get("planned_values"), errors)
     changes = tfplan.get("resource_changes")
     if not isinstance(changes, list) or not 1 <= len(changes) <= _MAX_CHANGES:
         errors.append("plan.resource_changes")
         return sorted(set(errors))
     database_count = 0
+    changed: dict[str, tuple[object, object, object]] = {}
     for idx, item in enumerate(changes):
         path = f"plan.resource_changes[{idx}]"
         if not isinstance(item, dict):
@@ -163,6 +225,17 @@ def scan_staging_plan(policy: object, decision: object, tfplan: object) -> list[
         kind = item.get("type")
         if not isinstance(kind, str) or not kind.startswith(expected["prefix"]):
             errors.append(path + ".resource_type")
+        # A provider prefix is not a safety policy: arbitrary IAM, VPC,
+        # security-group and executable resources require separate review.
+        if kind != expected["database"]:
+            errors.append(path + ".unreviewed_resource_type")
+        address = item.get("address")
+        if not isinstance(address, str) or not address or len(address) > 512:
+            errors.append(path + ".invalid_address")
+        else:
+            if address in changed:
+                errors.append(path + ".duplicate_address")
+            changed[address] = (item.get("mode"), kind, item.get("provider_name"))
         if item.get("provider_name") != expected["provider"]:
             errors.append(path + ".provider")
         if item.get("deposed") is not None or item.get("previous_address") is not None:
@@ -177,6 +250,8 @@ def scan_staging_plan(policy: object, decision: object, tfplan: object) -> list[
             errors.append(path + ".unsafe_actions")
         if change.get("importing") is not None or change.get("replace_paths"):
             errors.append(path + ".import_or_replace")
+        if _marked_sensitive(change.get("after_sensitive", {})):
+            errors.append(path + ".sensitive_attributes")
         after = change.get("after")
         unknown = change.get("after_unknown", {})
         if not isinstance(after, dict):
@@ -207,6 +282,8 @@ def scan_staging_plan(policy: object, decision: object, tfplan: object) -> list[
             errors.extend(_database_checks(provider, after, unknown))
     if database_count != 1:
         errors.append("plan.managed_postgres_count")
+    if planned != changed:
+        errors.append("plan.planned_values_mismatch")
     return sorted(set(errors))
 
 
