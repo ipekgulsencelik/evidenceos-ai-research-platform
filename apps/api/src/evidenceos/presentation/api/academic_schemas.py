@@ -43,7 +43,9 @@ class AcademicWorkResponse(BaseModel):
             issue=entity.issue,
             first_page=entity.first_page,
             last_page=entity.last_page,
-            author_details=[AcademicAuthorResponse.model_validate(a) for a in entity.author_details],
+            author_details=[
+                AcademicAuthorResponse.model_validate(a) for a in entity.author_details
+            ],
         )
 
 
