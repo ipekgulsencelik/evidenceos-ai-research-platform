@@ -9,6 +9,13 @@ from evidenceos.domain.entities.academic import AcademicWork, normalize_doi
 from evidenceos.domain.errors import AcademicConfigurationError, AcademicProviderError, InvalidDoi
 
 
+def _optional_text(value: object, limit: int) -> str | None:
+    if not isinstance(value, str):
+        return None
+    cleaned = " ".join(value.split())
+    return cleaned if cleaned and len(cleaned) <= limit else None
+
+
 class OpenAlexSearchAdapter:
     URL = "https://api.openalex.org/works"
 
@@ -57,6 +64,15 @@ class OpenAlexSearchAdapter:
             and isinstance(author["author"].get("display_name"), str)
         )
         year = item.get("publication_year")
+        location = item.get("primary_location")
+        source = location.get("source") if isinstance(location, dict) else None
+        journal = (
+            _optional_text(source.get("display_name"), 500)
+            if isinstance(source, dict) and source.get("type") == "journal"
+            else None
+        )
+        raw_biblio = item.get("biblio")
+        biblio = raw_biblio if isinstance(raw_biblio, dict) else {}
         return AcademicWork(
             source_id=source_id,
             title=title.strip(),
@@ -64,4 +80,10 @@ class OpenAlexSearchAdapter:
             publication_year=year if isinstance(year, int) and not isinstance(year, bool) else None,
             authors=authors,
             source_url=source_id,
+            publication_type=_optional_text(item.get("type"), 80),
+            journal=journal,
+            volume=_optional_text(biblio.get("volume"), 80),
+            issue=_optional_text(biblio.get("issue"), 80),
+            first_page=_optional_text(biblio.get("first_page"), 80),
+            last_page=_optional_text(biblio.get("last_page"), 80),
         )
