@@ -1,0 +1,8 @@
+{
+  "_warning": "NON-DEPLOYABLE SYNTHETIC EXAMPLE. An empty plan must fail the staging plan guard.",
+  "format_version": "1.2",
+  "terraform_version": "1.11.0",
+  "resource_drift": [],
+  "output_changes": {},
+  "resource_changes": []
+}
