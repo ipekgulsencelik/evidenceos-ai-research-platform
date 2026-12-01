@@ -1,20 +1,23 @@
 # Architecture overview
 
-EvidenceOS uses a modular monolith with concentric dependencies:
+EvidenceOS is a modular monolith with ports and adapters:
 
 `presentation -> application -> domain <- infrastructure`
 
-The application layer knows only domain ports. Dependency wiring is performed
-by the API composition root. SQLAlchemy, FastAPI, and provider clients are not
-permitted in the domain or application packages.
+The application layer consumes domain abstractions. Infrastructure implements database, document and provider adapters; the FastAPI composition root wires dependencies. An AST-based architecture test prevents selected outward imports from inner layers. It does not prove every SOLID or dependency-boundary property.
 
-**Transaction boundary:** each use case opens and commits a Unit of Work.
-Rollback on exception is handled by the UoW's context manager.
+## Implemented modules
 
-**Modules planned:** `academic`, `legal`, `evidence`, `citations`, `identity`.
-The foundational release implements a project aggregate and supporting persistence.
-Other modules are *not* implemented in Phase 1 foundation.
+- Research projects, project memberships and access-decision audit records.
+- OpenAlex search and Crossref bibliographic metadata comparison.
+- PDF text passage retrieval and consent-gated Groq evidence/literature analysis.
+- Research library, gap comparison, methodology and human-reviewed quality workflows.
+- OIDC resource-server validation and Next.js browser BFF with PKCE, Redis session registry, project RBAC and authenticated rate limits.
 
-**Known gaps:** authentication/authorization, API rate limiting, full audit events,
-secret rotation, migrations against multiple Postgres versions, real source connectors,
-and semantic claim verification. Do not expose this app publicly before these are designed.
+PostgreSQL persistence uses SQLAlchemy, Alembic and Unit of Work boundaries. Local Docker Compose separates API, web, database and Redis services. Legal research remains future work.
+
+## Trust and deployment boundaries
+
+A source quotation match establishes text presence, not scientific validity. PDF-derived AI analysis requires human review. Local single-operator modes are not production multi-tenant authorization.
+
+The repository has local/synthetic ingress, recovery and release checks, but real managed infrastructure, public TLS, live monitoring, recovery evidence, supply-chain attestations and independent security approval remain outstanding. See [production readiness](../production-readiness.md) and [ADR-0001](../adr/0001-modular-monolith.md).
