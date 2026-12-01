@@ -39,11 +39,13 @@ async def exchange(
             received.append(event.get("body", b""))
             if not event.get("more_body", False):
                 break
-        await send({
-            "type": "http.response.start",
-            "status": 204,
-            "headers": [],
-        })
+        await send(
+            {
+                "type": "http.response.start",
+                "status": 204,
+                "headers": [],
+            }
+        )
         await send({"type": "http.response.body", "body": b"".join(received), "more_body": False})
 
     events: list[Message] = []
@@ -51,11 +53,13 @@ async def exchange(
         events.append({"type": "http.disconnect"})
     else:
         for i, chunk in enumerate(chunks):
-            events.append({
-                "type": "http.request",
-                "body": chunk,
-                "more_body": i < len(chunks) - 1,
-            })
+            events.append(
+                {
+                    "type": "http.request",
+                    "body": chunk,
+                    "more_body": i < len(chunks) - 1,
+                }
+            )
         if extra_message is not None:
             events.insert(0, extra_message)
 
@@ -92,7 +96,8 @@ async def exchange(
 @pytest.mark.asyncio
 async def test_exact_budget_replayed_without_mutating_content() -> None:
     status, response, called, _ = await exchange(
-        chunks=(b"abcd", b"ef", b"1234567890"), max_bytes=16,
+        chunks=(b"abcd", b"ef", b"1234567890"),
+        max_bytes=16,
         headers=[(b"content-length", b"16")],
     )
     assert (status, response, called) == (204, b"abcdef1234567890", True)
@@ -101,7 +106,8 @@ async def test_exact_budget_replayed_without_mutating_content() -> None:
 @pytest.mark.asyncio
 async def test_small_chunked_no_content_length_is_accepted() -> None:
     status, _, called, _ = await exchange(
-        chunks=(b"{", b'"ok":true', b"}"), max_bytes=20,
+        chunks=(b"{", b'"ok":true', b"}"),
+        max_bytes=20,
         headers=[(b"transfer-encoding", b"chunked")],
     )
     assert (status, called) == (204, True)
@@ -186,20 +192,24 @@ async def test_client_disconnect_is_not_forwarded_to_routes() -> None:
 @pytest.mark.asyncio
 async def test_empty_body_passes_with_zero_content_length() -> None:
     status, _, called, _ = await exchange(
-        chunks=(b"",), headers=[(b"content-length", b"0")],
+        chunks=(b"",),
+        headers=[(b"content-length", b"0")],
     )
     assert (status, called) == (204, True)
 
 
 def test_production_http_entry_rejects_large_body_before_authentication() -> None:
-    app = create_app(Settings(
-        app_env="test",
-        database_url=DATABASE,
-        security_mode="service_token",
-        api_service_token="isolated-security-token-0123456789abcdef",
-    ))
+    app = create_app(
+        Settings(
+            app_env="test",
+            database_url=DATABASE,
+            security_mode="service_token",
+            api_service_token="isolated-security-token-0123456789abcdef",
+        )
+    )
     response = TestClient(app).post(
-        "/api/v1/projects", content=b"x" * (MAX_HTTP_BODY_BYTES + 1),
+        "/api/v1/projects",
+        content=b"x" * (MAX_HTTP_BODY_BYTES + 1),
     )
     assert response.status_code == 413
     assert response.json() == {"detail": "Request body too large"}
