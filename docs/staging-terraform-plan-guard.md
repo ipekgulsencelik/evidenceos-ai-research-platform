@@ -46,7 +46,19 @@ into GitHub issues.
   unknown formats are blocked until the parser is reviewed.
 - Each managed resource change must be **new create only**; any detected
   drift, replacement, import, output change or deferred resource
-  blocks this very first-stage approval draft.
+  blocks this very first-stage approval draft. Any nonempty prior Terraform
+  state also requires separate operator review.
+- The previewed `planned_values.root_module` (including nested child
+  modules) must match exactly the identities of changed resources, with
+  no duplicate addresses. Omitted or inconsistent planned values fail
+  closed; do not provide hand-edited or partial Terraform plan JSON.
+- Only the **one managed PostgreSQL resource type** for the chosen
+  provider is inside this narrowly tested acceptance scope. A resource
+  with the same provider prefix but an unreviewed type (such as IAM,
+  security group, VM, storage bucket, or executable provisioner) fails
+  closed. Infrastructure *supporting* the database requires separate
+  provider-specific IaC security review and must not be passed through
+  this limited guard as an approved plan.
 - Exactly one visible managed PostgreSQL service resource must exist.
   The declared database must have deletion protection, staging tagging
   and baseline private/backup settings:
@@ -56,9 +68,15 @@ into GitHub issues.
     and `point_in_time_recovery_enabled=true`.
   - Azure PostgreSQL Flexible Server:
     `public_network_access_enabled=false`, retention at least 7 days.
-- Any visible world-open `0.0.0.0/0` or `::/0` CIDR, true public
-  endpoint flag or unknown security-critical field is rejected.
-  Obvious credential-bearing top-level `after` attributes are rejected.
+- Visible publicly routable CIDR strings (including narrower public
+  ranges such as `8.8.8.0/24`), true public endpoint flags or unknown
+  security-critical fields are rejected. Private CIDRs do not imply
+  a verified private network or security group.
+- Any sensitive flag in Terraform `change.after_sensitive` is blocked
+  pending private human review, including nested fields. Obvious
+  credential-bearing top-level `after` attributes are also rejected.
+  Never confuse a missing flag in a hand-authored sample with proof
+  that a real saved Terraform plan contains no secrets.
 - A compact, fixed-code report is emitted. Resource addresses,
   state values, cloud identifiers, URLs, passwords and Terraform
   diagnostics are **never repeated by the scanner**.
@@ -69,8 +87,11 @@ grants, cloud firewall semantics, DNS, actual KMS policy, immutable vault
 configuration, RPO/RTO, tagging on every supporting resource, exact
 provider schema/version or server availability. Some provider-specific
 attributes can be represented as unknown or nested blocks and require
-a human cloud-security reviewer. The scanner's allowed provider
-prefix is not a fully audited resource-type allowlist.
+a human cloud-security reviewer. The scanner's database-only resource
+allowlist intentionally does **not** validate or approve a deployable
+multi-resource VPC/IAM/KMS design; an isolated real PostgreSQL service
+will generally need separately reviewed networking, security policies
+and managed key configuration.
 
 ## Interpretation of results
 
@@ -95,7 +116,9 @@ The committed
 `deploy/backup/staging-plan.example.json` is deliberately empty and
 must fail. The repository uses it only as an unsafe fixture and tests
 synthetic create/delete/change, public network, drift, provider mismatch,
-secret field and backup-protection scenarios in CI.
+secret field, mismatched planned-values, hidden extra managed IAM/
+network resources, prior-state access and backup-protection scenarios
+in CI.
 
 ## Next actual infrastructure milestone
 
