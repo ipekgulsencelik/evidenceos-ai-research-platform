@@ -7,6 +7,8 @@ a secure publicly accessible production deployment. This document is a
 readiness checklist, not a deployment approval or a substitute for a
 professional security review.
 
+This checklist is the detailed Phase 5 gate of the [master roadmap](roadmap.md). See also [supply-chain hardening](supply-chain-hardening.md).
+
 ## Implemented and demonstrated
 
 - Python/FastAPI API, Next.js BFF, PostgreSQL/Alembic, Redis, Docker Compose.
