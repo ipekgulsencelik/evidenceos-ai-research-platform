@@ -67,10 +67,9 @@ class RequestBodyGuard:
         if encoding_values and encoding_values[0].lower() != b"identity":
             await self._deny(scope, receive, send, 400)
             return
-        if transfer_values:
-            if transfer_values[0].lower() != b"chunked" or length_values:
-                await self._deny(scope, receive, send, 400)
-                return
+        if transfer_values and (transfer_values[0].lower() != b"chunked" or length_values):
+            await self._deny(scope, receive, send, 400)
+            return
 
         declared: int | None = None
         if length_values:
