@@ -10,6 +10,7 @@ The application layer consumes domain abstractions. Infrastructure implements da
 
 - Research projects, project memberships and access-decision audit records.
 - OpenAlex search and Crossref bibliographic metadata comparison.
+- Browser-local bibliography formatting and download: pure TypeScript formatter separated from the React component, consuming existing academic API contracts. No additional backend requests, persistence or AI calls.
 - PDF text passage retrieval and consent-gated Groq evidence/literature analysis.
 - Research library, gap comparison, methodology and human-reviewed quality workflows.
 - OIDC resource-server validation and Next.js browser BFF with PKCE, Redis session registry, project RBAC and authenticated rate limits.
@@ -21,3 +22,5 @@ PostgreSQL persistence uses SQLAlchemy, Alembic and Unit of Work boundaries. Loc
 A source quotation match establishes text presence, not scientific validity. PDF-derived AI analysis requires human review. Local single-operator modes are not production multi-tenant authorization.
 
 The repository has local/synthetic ingress, recovery and release checks, but real managed infrastructure, public TLS, live monitoring, recovery evidence, supply-chain attestations and independent security approval remain outstanding. See [production readiness](../production-readiness.md) and [ADR-0001](../adr/0001-modular-monolith.md).
+
+See the [five-phase master roadmap](../roadmap.md) and [bibliography export design](../bibliography-export.md).
