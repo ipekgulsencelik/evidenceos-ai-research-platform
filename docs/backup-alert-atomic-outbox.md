@@ -46,8 +46,11 @@ connection to a private, dedicated temporary SQLite database:
 
 ```python
 import sqlite3
-from datetime import datetime, timezone
-from scripts.backup_alert_sqlite_journal import SQLiteAlertJournal
+import sys
+
+# The standalone recovery tools are in the repository's scripts folder.
+sys.path.insert(0, "scripts")
+from backup_alert_sqlite_journal import SQLiteAlertJournal
 
 # Illustrative only: use a dedicated, synthetic test file.
 conn = sqlite3.connect("staging/runtime/backup-alert-test.sqlite", isolation_level=None)
