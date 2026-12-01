@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import hashlib
 import hmac
-import ipaddress
 import json
 import re
 import ssl
@@ -77,17 +76,6 @@ def _safe_endpoint(endpoint: str, exact_hostname: str) -> None:
         or _HOST.fullmatch(exact_hostname) is None
     ):
         raise ValueError("Invalid reviewed webhook destination")
-    try:
-        parsed = urlsplit(endpoint)
-        hostname = parsed.hostname
-        port = parsed.port
-        ipaddress.ip_address(exact_hostname)
-        raise ValueError("IP-address webhooks are prohibited")
-    except ValueError as exc:
-        # ipaddress raises for a DNS name; URL parsing errors are still
-        # rejected by the checks below.
-        if "Invalid" in str(exc) or "Port" in str(exc):
-            raise ValueError("Invalid reviewed webhook destination") from None
     try:
         parsed = urlsplit(endpoint)
         hostname, port = parsed.hostname, parsed.port
