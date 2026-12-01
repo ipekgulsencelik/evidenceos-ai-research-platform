@@ -43,7 +43,7 @@ Host ports may already be used by other projects. Change `EVIDENCEOS_WEB_HOST_PO
 
 1. OpenAlex academic search with up to 25 results, author/year/DOI/source metadata.
 2. Crossref DOI metadata validation, including exact title comparisons and unverified/mismatch states.
-3. Browser-local RIS and BibTeX export of current search results, with duplicate identifiers removed. Records are partial metadata, not complete or verified citations. See [bibliography export](docs/bibliography-export.md).
+3. Browser-local RIS and BibTeX export of current search results, with duplicate identifiers removed. Available OpenAlex journal, publication type, volume, issue and page metadata are included; records may still be incomplete and are not verified citations. See [bibliography export](docs/bibliography-export.md).
 4. PDF passage review, literature extraction and project research workflows.
 
 The UI uses Next.js same-origin API routes to proxy to FastAPI, so browser code never sees API credentials or the private Docker API hostname. Set `BACKEND_API_URL` **server-side only** for local Next.js development (Docker sets it automatically to `http://api:8000`). See [`apps/web/README.md`](apps/web/README.md).
