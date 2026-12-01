@@ -29,7 +29,7 @@ test("deduplicates normalized DOI and source ID", () => {
 });
 test("omits missing or unsafe metadata and neutralizes line injection", () => {
   const result = exportBibliography([{...work, title: "Title\nER  - ", authors: [], publication_year: null, doi: "invalid", source_url: "javascript:alert(1)"}], "ris");
-  assert.ok(result.includes("TI  - Title ER  -"));
+  assert.ok(result.includes("TI  - Title ER -\r\n"));
   assert.equal(result.match(/\r\nER  - /g)?.length, 1);
   assert.ok(!/\r\n(?:DO|PY|AU|UR)  - /.test(result));
 });
