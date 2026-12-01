@@ -54,10 +54,21 @@ export function exportBibliography(works: readonly AcademicWork[], format: Bibli
     const authors = work.authors.map(clean).filter(Boolean);
     const year = yearOf(work);
     const url = safeUrl(work.source_url);
+    const journal = clean(work.journal ?? "");
+    const volume = clean(work.volume ?? "");
+    const issue = clean(work.issue ?? "");
+    const first = clean(work.first_page ?? "");
+    const last = clean(work.last_page ?? "");
+    const article = work.publication_type === "article" && Boolean(journal);
     if (format === "ris") {
-      const lines = ["TY  - GEN", "TI  - " + title];
+      const lines = ["TY  - " + (article ? "JOUR" : "GEN"), "TI  - " + title];
       for (const author of authors) lines.push("AU  - " + author);
       if (year !== null) lines.push("PY  - " + year);
+      if (journal) lines.push("JO  - " + journal);
+      if (volume) lines.push("VL  - " + volume);
+      if (issue) lines.push("IS  - " + issue);
+      if (first) lines.push("SP  - " + first);
+      if (last) lines.push("EP  - " + last);
       if (doi) lines.push("DO  - " + doi);
       if (url) lines.push("UR  - " + url);
       lines.push("ER  - ");
@@ -67,9 +78,13 @@ export function exportBibliography(works: readonly AcademicWork[], format: Bibli
       // Preserve display names as literals rather than guessing surname boundaries.
       if (authors.length) fields.push("  author = {" + authors.map(a => "{" + latex(a) + "}").join(" and ") + "}");
       if (year !== null) fields.push("  year = {" + year + "}");
+      if (journal) fields.push("  journal = {" + latex(journal) + "}");
+      if (volume) fields.push("  volume = {" + latex(volume) + "}");
+      if (issue) fields.push("  number = {" + latex(issue) + "}");
+      if (first || last) fields.push("  pages = {" + latex(first && last && first !== last ? first + "--" + last : first || last) + "}");
       if (doi) fields.push("  doi = {" + latex(doi) + "}");
       if (url) fields.push("  url = {" + latex(url) + "}");
-      entries.push("@misc{evidenceos" + (entries.length + 1) + ",\n" + fields.join(",\n") + "\n}");
+      entries.push((article ? "@article" : "@misc") + "{evidenceos" + (entries.length + 1) + ",\n" + fields.join(",\n") + "\n}");
     }
   }
   return entries.length ? entries.join(format === "ris" ? "\r\n\r\n" : "\n\n") + (format === "ris" ? "\r\n" : "\n") : "";
