@@ -17,6 +17,8 @@ from backup_alert_webhook_receiver import ReceiverReply, SQLiteSignedWebhookRece
 _ROUTE = "/api/v1/backup-alerts"
 _BODY_LIMIT = 4096
 _HEADER_LIMIT = 16
+_HEADER_BYTES_LIMIT = 8192
+_HEADER_FIELD_LIMIT = 1024
 _CONFIRM = "isolated-loopback-http-test-only"
 
 
@@ -95,6 +97,36 @@ def create_loopback_webhook_server(
             return values[0]
 
         def do_POST(self) -> None:
+            # Do not accept ambiguous HTTP framing, proxy-style routing,
+            # control bytes or excessively large parsed header fields.
+            # These limits are defense-in-depth after stdlib parsing;
+            # this remains a non-production localhost-only harness.
+            if self.request_version != "HTTP/1.1":
+                self._reply(505)
+                return
+            header_bytes = 0
+            for name, value in self.headers.items():
+                if (
+                    len(name) > 64
+                    or len(value) > _HEADER_FIELD_LIMIT
+                    or any(ord(char) < 33 or ord(char) > 126 for char in name)
+                    or any(ord(char) < 32 or ord(char) > 126 for char in value)
+                ):
+                    self._reply(431)
+                    return
+                header_bytes += len(name) + len(value) + 4
+            if header_bytes > _HEADER_BYTES_LIMIT:
+                self._reply(431)
+                return
+            if (
+                self.headers.get_all("Upgrade")
+                or self.headers.get_all("Forwarded")
+                or self.headers.get_all("X-Forwarded-Host")
+                or self.headers.get_all("X-Original-URL")
+                or self.headers.get_all("X-Rewrite-URL")
+            ):
+                self._reply(400)
+                return
             if self.path != _ROUTE:
                 self._reply(404)
                 return
@@ -159,6 +191,21 @@ def create_loopback_webhook_server(
             self._reply(405)
 
         def do_DELETE(self) -> None:
+            self._reply(405)
+
+        def do_HEAD(self) -> None:
+            self._reply(405)
+
+        def do_OPTIONS(self) -> None:
+            self._reply(405)
+
+        def do_PATCH(self) -> None:
+            self._reply(405)
+
+        def do_TRACE(self) -> None:
+            self._reply(405)
+
+        def do_CONNECT(self) -> None:
             self._reply(405)
 
     # The bind hostname is fixed. Passing a non-loopback address is
