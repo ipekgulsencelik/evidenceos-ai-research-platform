@@ -10,7 +10,7 @@ The application layer consumes domain abstractions. Infrastructure implements da
 
 - Research projects, project memberships and access-decision audit records.
 - OpenAlex search and Crossref bibliographic metadata comparison.
-- Browser-local bibliography formatting and download: pure TypeScript formatter separated from the React component, consuming existing academic API contracts. No additional backend requests, persistence or AI calls.
+- Browser-local bibliography formatting and download: pure TypeScript formatter separated from the React component, consuming additive academic API metadata fields mapped from the OpenAlex adapter. No additional backend requests, persistence or AI calls.
 - PDF text passage retrieval and consent-gated Groq evidence/literature analysis.
 - Research library, gap comparison, methodology and human-reviewed quality workflows.
 - OIDC resource-server validation and Next.js browser BFF with PKCE, Redis session registry, project RBAC and authenticated rate limits.
