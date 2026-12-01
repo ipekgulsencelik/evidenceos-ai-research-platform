@@ -2,6 +2,18 @@
 
 EvidenceOS is a source-grounded academic research MVP with OpenAlex search, DOI checking, PDF passage and literature analysis, research-project persistence, and optional consent-gated AI-assisted workflows. It supports project-scoped OIDC authentication, RBAC and local security regressions. Legal research, scientifically validated automatic claim verification and a publicly deployable multi-tenant service remain future work.
 
+## Development roadmap
+
+| Phase | Scope | Current status |
+| --- | --- | --- |
+| 1 | Foundation and academic search | Largely implemented; account lifecycle gaps remain |
+| 2 | Academic research intelligence | Usable MVP; bibliography export increment and scientific validation work in progress |
+| 3 | Legal research | Planned |
+| 4 | Advanced AI intelligence | Preliminary research-gap analysis; agents and knowledge graph planned |
+| 5 | Enterprise production hardening | Local security and operational foundations; production gates remain open |
+
+See the [master roadmap](docs/roadmap.md) for deliverables, acceptance criteria and documentation.
+
 ## Stack
 
 Python 3.12 / FastAPI / SQLAlchemy / PostgreSQL / Alembic / uv, Next.js 16 / React 19 / TypeScript / Tailwind CSS 4, Docker Compose, GitHub Actions, Ruff, mypy, pytest, Node unit tests.
@@ -27,14 +39,16 @@ Host ports may already be used by other projects. Change `EVIDENCEOS_WEB_HOST_PO
 
 ## Web app
 
-`apps/web/` is a Next.js App Router UI with two implemented features:
+`apps/web/` is a Next.js App Router UI with the following academic discovery features:
 
 1. OpenAlex academic search with up to 25 results, author/year/DOI/source metadata.
 2. Crossref DOI metadata validation, including exact title comparisons and unverified/mismatch states.
+3. Browser-local RIS and BibTeX export of current search results, with duplicate identifiers removed. Records are partial metadata, not complete or verified citations. See [bibliography export](docs/bibliography-export.md).
+4. PDF passage review, literature extraction and project research workflows.
 
 The UI uses Next.js same-origin API routes to proxy to FastAPI, so browser code never sees API credentials or the private Docker API hostname. Set `BACKEND_API_URL` **server-side only** for local Next.js development (Docker sets it automatically to `http://api:8000`). See [`apps/web/README.md`](apps/web/README.md).
 
-## API endpoints
+## Selected API endpoints
 
 | Method | Route | Function |
 |---|---|---|
@@ -51,11 +65,11 @@ A `verified` DOI status means Crossref has matching bibliographic metadata, **no
 
 The backend uses Clean Architecture: `domain <- application <- presentation` with the infrastructure adapters implementing domain ports and dependency composition at the API edge. The web application has separate typed API contracts, validation, route handlers, components, and server-side outbound communication.
 
-GitHub Actions runs backend lint, strict typing, coverage, PostgreSQL integration, frontend TypeScript/tests/build, and container builds.
+GitHub Actions runs backend lint, strict typing, coverage, PostgreSQL and Redis integration, frontend TypeScript/tests/build, npm audit, container builds and synthetic operational checks. See [verified baseline](VERIFICATION.md), [architecture](docs/architecture/README.md) and [supply-chain gates](docs/supply-chain-hardening.md). Python dependencies are not yet locked.
 
 ## Operational and security limitations
 
-This software is an **early-stage MVP, not an approved production service**. The current implementation includes OIDC login, project-level RBAC, central session revocation, defensive browser headers and authenticated Redis API quotas. However, public HTTPS ingress, anonymous/login/connection-level abuse controls, production identity-provider operations, secrets management, monitoring, backup/restore drills, independent review and deployment approvals **remain incomplete**. **Do not publish the web or API service to the internet or process sensitive customer or patient-identifiable data.** Development ports bind to `127.0.0.1`. OpenAlex and Crossref are external services with their own terms. See [Production readiness](docs/production-readiness.md) for the explicit go/no-go gate.
+This software is an **early-stage MVP, not an approved production service**. The current implementation includes OIDC login, project-level RBAC, central session revocation, defensive browser headers and authenticated Redis API quotas. However, public HTTPS ingress, anonymous/login/connection-level abuse controls, production identity-provider operations, secrets management, centralized monitoring, representative managed backup/restore verification (synthetic drills exist), independent review and deployment approvals **remain incomplete**. **Do not publish the web or API service to the internet or process sensitive customer or patient-identifiable data.** Development ports bind to `127.0.0.1`. OpenAlex and Crossref are external services with their own terms. See [Production readiness](docs/production-readiness.md) for the explicit go/no-go gate.
 
 Web dependency versions are pinned by the committed `apps/web/package-lock.json`; CI and Docker use `npm ci` to install reproducibly.
 
