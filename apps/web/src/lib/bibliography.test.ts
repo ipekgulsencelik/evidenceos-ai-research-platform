@@ -49,3 +49,16 @@ test("exports supplied journal metadata without guessing author structure", () =
   assert.ok(bib.includes("pages = {e10--e15}"));
   assert.ok(bib.includes("number = {3}"));
 });
+
+test("formatter strategies reject inherited and unsupported registry keys", () => {
+  for (const format of ["toString", "__proto__", "apa"]) {
+    assert.throws(() => exportBibliography([work], format as "ris"), /Unsupported bibliography format/);
+  }
+});
+test("each strategy preserves batch separators and deterministic keys", () => {
+  const second = {...work, source_id: "https://openalex.org/W2", doi: "10.1234/second"};
+  const bib = exportBibliography([work, second], "bibtex");
+  assert.ok(bib.includes("}\n\n@misc{evidenceos2,"));
+  const ris = exportBibliography([work, second], "ris");
+  assert.ok(ris.includes("ER  - \r\n\r\nTY  - GEN"));
+});
