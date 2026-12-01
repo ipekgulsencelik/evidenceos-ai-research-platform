@@ -44,7 +44,7 @@ async def exchange(
             "status": 204,
             "headers": [],
         })
-        await send({"type": "http.response.body", "body": b"", "more_body": False})
+        await send({"type": "http.response.body", "body": b"".join(received), "more_body": False})
 
     events: list[Message] = []
     if disconnect:
@@ -95,7 +95,7 @@ async def test_exact_budget_replayed_without_mutating_content() -> None:
         chunks=(b"abcd", b"ef", b"1234567890"), max_bytes=16,
         headers=[(b"content-length", b"16")],
     )
-    assert (status, response, called) == (204, b"", True)
+    assert (status, response, called) == (204, b"abcdef1234567890", True)
 
 
 @pytest.mark.asyncio
