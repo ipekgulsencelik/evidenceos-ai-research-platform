@@ -24,8 +24,16 @@ The reference handler permits only:
   `Content-Length` and unique
   `X-EvidenceOS-Signature` /
   `X-EvidenceOS-Idempotency-Key` headers.
-- At most **4 KiB** request body and **16 HTTP header fields**.
-  Chunked transfer and `Expect: 100-continue` are rejected.
+- At most **4 KiB** request body and **16 HTTP header fields**,
+  an **8 KiB aggregate parsed header budget**, and **1 KiB maximum value**
+  per header. Printable ASCII header values and short token-like field names
+  are required. These bounds are enforced after Python stdlib header
+  parsing: they do **not** turn this into a hardened internet-facing server.
+  Chunked transfer, `Expect: 100-continue`, HTTP/1.0, proxy-routing
+  overrides (`Forwarded`, `X-Forwarded-Host`, `X-Original-URL`,
+  `X-Rewrite-URL`) and WebSocket upgrades are rejected.
+  Unsupported conventional methods (including TRACE and CONNECT) return
+  405; no alternate request path can reach the receiver.
 - The existing inbox verifies a matching HMAC-SHA256 request signature,
   allowlisted alarm candidate, stable event ID and SQLite replay
   protection; first and repeated requests remain `202 pending`.
@@ -45,12 +53,16 @@ clients. Unrecognized HTTP methods are not part of the contract.
 
 ```powershell
 python -m unittest discover -s scripts -p "test_backup_alert_loopback_http.py" -v
+python -m unittest discover -s scripts -p "test_backup_alert_loopback_hardening.py" -v
 ```
 
 The tests create disposable SQLite databases and ephemeral loopback HTTP
 servers, issue **actual local HTTP requests** with positive/negative
 headers, exact payloads, signatures, body limits and changed-ID
-replays. One test adapts the existing strictly HTTPS sender through a
+replays. Additional adversarial tests exercise duplicate Host and
+Content-Length headers, cumulative header limits, partial-body EOF,
+single-request-per-connection behavior under attempted pipelining,
+unsupported methods, HTTP/1.0 and proxy-routing headers. One test adapts the existing strictly HTTPS sender through a
 **synthetic bridge** that routes its request to `127.0.0.1` HTTP.
 This does **not** disable or relax the production sender's TLS
 requirements, and it makes no external network request. The proof
