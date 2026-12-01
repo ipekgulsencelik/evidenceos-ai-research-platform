@@ -16,7 +16,7 @@ Remaining: account lifecycle and administrative acceptance criteria; end-to-end 
 
 Implemented: PDF passage retrieval, consent-gated literature extraction, review matrix, research workspace and library, CSV export, source-limited methodology and quality review previews.
 
-Current increment: browser-local RIS/BibTeX partial metadata export (PR #58). Remaining: richer bibliographic metadata, APA 7/Vancouver, reference-manager import tests, OCR/hybrid retrieval where justified, scientifically evaluated claim support and reproducible research workflow acceptance. A matching quotation is not proof of a scientific claim.
+Implemented: browser-local RIS/BibTeX partial metadata export (PR #58). Current increment: nullable publication type, journal, volume, issue and page metadata. Remaining: structured author names, APA 7/Vancouver, reference-manager import tests, OCR/hybrid retrieval where justified, scientifically evaluated claim support and reproducible research workflow acceptance. A matching quotation is not proof of a scientific claim.
 
 [PDF intelligence](pdf-document-intelligence.md) · [Literature intelligence](scientific-literature-intelligence.md) · [Bibliography export](bibliography-export.md).
 
