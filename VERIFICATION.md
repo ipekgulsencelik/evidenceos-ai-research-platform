@@ -1,26 +1,23 @@
-# EvidenceOS foundation — local verification
+# EvidenceOS verification record
 
-Verification performed on 2026-11-21 in an offline Python 3.13 environment.
+## Verified baseline — 2026-12-01
 
-## Passed
+Source commit: `6b558de45c18983eba4b8fbed20661930d5b3648`.
+[CI run 46714931706](https://github.com/ipekgulsencelik/evidenceos-ai-research-platform/actions/runs/46714931706) completed successfully.
 
-- `PYTHONPATH=src:. pytest -q --cov=evidenceos --cov-report=term-missing --cov-fail-under=80`
-- **18 passed, 2 skipped**; branch-inclusive coverage **83.95%**.
-- Python syntax compilation: `python -m compileall -q src migrations tests`
-- Parsed `pyproject.toml`, `compose.yaml` and `.github/workflows/ci.yml`.
-- Architectural dependency test confirms inner layers do not import outer layers.
+- Backend: 193 passed, 7 skipped; branch-inclusive coverage 92.53% (required minimum 80%).
+- Separate disposable Redis rate-limit integration: 1 passed.
+- PostgreSQL integration: 6 passed; Alembic upgrade succeeded.
+- Ruff lint/format, strict mypy, frontend TypeScript/unit tests, Redis session integration and Next.js build passed.
+- Web npm audit reported zero vulnerabilities at the time of this run; this is not a continuing guarantee.
+- Docker job passed, including image builds, loopback ingress checks and synthetic recovery/release checks.
 
-## Not run / deferred
+These results apply to the recorded commit, not automatically to later revisions. The separate real-provider browser workflow is not part of normal PR CI.
 
-- Docker image and real PostgreSQL: Docker service is not installed in this execution environment.
-- Ruff and mypy: packages are not installed locally and registry access is unavailable. Their commands are configured in CI.
-- SQLite/aiosqlite integration test: aiosqlite is not available; the test runs when `uv sync` installs dev dependencies.
-- PostgreSQL integration test: requires an explicit disposable `EVIDENCEOS_TEST_DATABASE_URL`; configured in GitHub Actions.
-- `uv.lock`: could not be generated because the package registry is unreachable; run `cd apps/api && uv lock` on a connected machine and commit the result. Before the lock is committed, `uv sync` is intentionally not run with `--locked`.
+## Remaining verification boundaries
 
-## Explicit production gaps
+Python dependency resolution is not locked: no committed API uv.lock exists at this baseline. The frontend uses npm ci and a committed package-lock.json. Image metadata validation is not image provenance, SBOM attestation or a vulnerability scan.
 
-This is a production-oriented foundation, not a production-ready public service.
-Authentication, authorization, request rate limiting, tenant isolation, source connectors,
-trace collection, threat modeling, load testing, and advanced data governance have not yet
-been implemented. Do not expose the API to the Internet or use sensitive real-user data.
+Local and synthetic test evidence is not public deployment approval. See [production readiness](docs/production-readiness.md) for current gates and [supply-chain hardening](docs/supply-chain-hardening.md) for the next acceptance criteria.
+
+Historical foundation evidence (2026-11-21) remains available in Git history.
