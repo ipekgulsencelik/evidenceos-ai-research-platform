@@ -191,6 +191,13 @@ jobs:
       - name: Verify adversarial loopback HTTP framing and header guards
         run: |
           python -m unittest discover -s scripts -p 'test_backup_alert_loopback_hardening.py' -v
+      - name: Validate cloud provider decision preflight (no cloud access)
+        run: |
+          python -m unittest discover -s scripts -p 'test_backup_provider_preflight.py' -v
+          if python scripts/backup_provider_preflight.py deploy/backup/recovery-policy.example.json deploy/backup/provider-decision.example.json; then
+            echo "Intentionally incomplete cloud provider decision was accepted" >&2
+            exit 1
+          fi
       - name: Build API image
         run: docker build -t evidenceos-api:ci apps/api
       - name: Verify synthetic encrypted backup and separate PostgreSQL restore
