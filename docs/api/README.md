@@ -1,4 +1,4 @@
-# API v1 foundation
+# API v1 overview
 
 - `GET /api/v1/health/live` returns `200` when the process is alive.
 - `GET /api/v1/health/ready` issues `SELECT 1`; returns `200` on success or `503` if database unavailable.
@@ -8,5 +8,12 @@
 Every response dispatched through middleware receives `X-Request-ID`.
 Request ID is server generated; incoming untrusted request IDs are ignored.
 
-No authentication is implemented in this foundation: bind published port to
-localhost only and never use this release with sensitive real-user data.
+## Academic research and security
+
+- `GET /api/v1/academic/works` searches OpenAlex (query, limit 1–25).
+- `POST /api/v1/academic/citations/verify` checks DOI metadata against Crossref.
+- PDF, evidence, literature, library, methodology, quality and membership routes are available through the local development OpenAPI documentation at http://localhost:8001/docs.
+
+Research routes support optional service-token or OIDC authentication; project routes enforce project-scoped permissions in OIDC mode. Health probes are public. Redis authenticated rate limiting is configurable. Default local mode remains unprotected and is not production-approved.
+
+RIS/BibTeX export is browser-local and introduces no API endpoint. See [bibliography export](../bibliography-export.md), [OIDC](../oidc-resource-server.md) and [production readiness](../production-readiness.md). Bind development ports to localhost and never test with sensitive real-user data.
