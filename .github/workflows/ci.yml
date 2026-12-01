@@ -142,6 +142,7 @@ jobs:
         run: |
           EVIDENCEOS_INGRESS_HOST=research.example.invalid docker compose -f compose.yaml -f compose.https-ingress-reference.yaml config --quiet
           python -m unittest discover -s scripts -p 'test_https_ingress_reference.py' -v
+          python -m unittest discover -s scripts -p 'test_https_ingress_runtime.py' -v
       - name: Validate offline backup policy contract and rejected template
         run: |
           python -m unittest discover -s scripts -p 'test_backup_policy_contract.py' -v

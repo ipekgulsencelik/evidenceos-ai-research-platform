@@ -84,13 +84,45 @@ docker compose -f compose.yaml -f compose.https-ingress-reference.yaml config --
 Remove-Item Env:EVIDENCEOS_INGRESS_HOST
 ```
 
-This validates Compose interpolation only. To check actual Nginx
-parsing without publishing a service, CI runs a disposable container,
-a one-day throwaway certificate and `nginx -t` with network disabled:
+This validates Compose interpolation only. CI also checks actual Nginx
+configuration parsing in a disposable container with a one-day throwaway
+certificate and `nginx -t` with network disabled:
 
 ```bash
 python -m unittest discover -s scripts -p 'test_https_ingress_reference.py' -v
 ```
+
+## Runtime protection acceptance (loopback-only, synthetic)
+
+The following additional CI test validates that the **existing** Nginx
+limits actually operate rather than merely appearing in a configuration
+file:
+
+```powershell
+python -m unittest discover -s scripts -p "test_https_ingress_runtime.py" -v
+```
+
+On Linux with Docker and OpenSSL, it creates a disposable container with a
+single ephemeral port published **only to `127.0.0.1`**. The TLS certificate
+is self-signed and never treated as a trusted production certificate. A
+synthetic Nginx upstream runs inside the same container; no application,
+Keycloak, real domain, credentials or research records are accessed.
+
+Real local HTTPS requests verify: allowed Host routing and rejected
+unknown Hosts (421), a body longer than 10 MiB rejected with 413 *before*
+uploading its content, rapid anonymous `/auth/login` requests throttled
+with 429, global anonymous requests throttled with 429, HSTS/CSP forwarding
+and replacement of attacker-supplied forwarded headers. The test container
+is removed, along with its temporary certificate, after the suite.
+
+This is **not** a publicly deployed ingress, load test, penetration test
+or authentication service. The TLS client intentionally accepts only
+the disposable self-signed certificate without certificate validation;
+this shortcut is confined to this local test and is forbidden for
+any deployed service. The tests show the reference's rate limits work
+for one instance and one source IP; they do not establish distributed
+DoS protection, proper client-IP handling behind a real load balancer,
+or a trusted production certificate.
 
 On Windows, the Docker syntax portion is skipped by the test script;
 it executes on GitHub's Ubuntu CI runner. A correct `nginx -t` result
