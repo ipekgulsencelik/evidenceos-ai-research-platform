@@ -19,7 +19,8 @@ professional security review.
   The style CSP remains transitional (`style-src 'unsafe-inline'`).
 - Shared authenticated API rate limiting: defaults 120 requests/minute and
   12 expensive operations/minute. API returns 429 and Retry-After; upstream
-  503s fail closed. **Anonymous and ingress-level limits are not included.**
+  503s fail closed. **Anonymous and ingress-level limits exist only in the
+  opt-in loopback Nginx reference, not in a deployed public gateway.**
 - Deterministic CI: Python Ruff, mypy, pytest (coverage minimum 80%),
   PostgreSQL integration, Redis atomic quota tests, TypeScript/Node tests,
   npm audit and API/web Docker builds.
@@ -37,7 +38,7 @@ professional security review.
 | Identity provider | Dedicated production issuer and confidential client; exact callback and logout allowlist, MFA policy, account offboarding, signing-key rotation, issuer/JWKS pinning and token expiry/revocation strategy | Real local Keycloak E2E; operational policy unverified |
 | Secrets | Store credentials in a secret manager / protected runtime injection. Rotate exposed staging credentials. No secrets in Git, images, issues, logs or screenshots; define rotation and incident response | Configuration validation exists; secret manager not selected |
 | Shared stores | Private PostgreSQL and TLS-authenticated `rediss://` accessible to every API replica; independently provisioned protected session-Redis; connectivity, availability and credential rotation tested | Production rate limiter **requires** rediss; no production topology |
-| Abuse controls | Network/ingress limits for anonymous traffic, login, connections, uploads, request size, timeouts and concurrency. App-level authenticated quota is not sufficient for DDoS defense | Not implemented |
+| Abuse controls | Network/ingress limits for anonymous traffic, login, connections, uploads, request size, timeouts and concurrency. App-level authenticated quota is not sufficient for DDoS defense | [Loopback Nginx reference](https-ingress-reference.md) now has real, synthetic HTTPS tests for anonymous 429, login 429 and 10 MiB 413 plus Host/forwarded headers; **no real ingress, distributed DDoS protections or independent production assessment** |
 | Data safety | Retention/classification policy; encryption at rest and in transit; explicit consent for external research providers; never use real patient-identifiable or confidential data before governance approval | Research and storage features available; policy missing |
 | Release governance | Release tag, image provenance/scanning, reproducible deploy, migration rollback and no-downtime plan, manual promotion approval and deployment audit trail | CI available; deployment release process missing |
 
