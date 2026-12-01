@@ -9,7 +9,7 @@ import json
 import sqlite3
 import tempfile
 import unittest
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from pathlib import Path
 from threading import Thread
 from typing import Iterator
@@ -86,7 +86,7 @@ def post(
     header = headers(payload)
     if extra:
         header.update(extra)
-    with http.client.HTTPConnection("127.0.0.1", port, timeout=3) as connection:
+    with closing(http.client.HTTPConnection("127.0.0.1", port, timeout=3)) as connection:
         connection.request(method, path, body=payload, headers=header)
         response = connection.getresponse()
         result = (
@@ -135,7 +135,7 @@ class LoopbackWebhookHTTPTests(unittest.TestCase):
             self.assertEqual(invalid[0], 400)
             self.assertEqual(post(port, data=body() + b" ")[0], 202)
             self.assertEqual(post(port, data=body())[0], 409)
-            with http.client.HTTPConnection("127.0.0.1", port, timeout=3) as conn:
+            with closing(http.client.HTTPConnection("127.0.0.1", port, timeout=3)) as conn:
                 conn.putrequest("POST", _ROUTE)
                 conn.putheader("Content-Type", "application/json")
                 conn.putheader("Content-Length", str(len(body())))
@@ -225,8 +225,8 @@ class LoopbackWebhookHTTPTests(unittest.TestCase):
                 self.assertEqual(request.get_method(), "POST")
                 request_headers = {key: value for key, value in request.header_items()}
                 # Real HTTP is limited to local loopback.
-                with http.client.HTTPConnection(
-                    "127.0.0.1", port, timeout=timeout_seconds
+                with closing(
+                    http.client.HTTPConnection("127.0.0.1", port, timeout=timeout_seconds)
                 ) as connection:
                     connection.request(
                         "POST", _ROUTE, body=request.data, headers=request_headers
