@@ -31,7 +31,7 @@ professional security review.
 
 | Gate | Required evidence / acceptance | Current repository evidence |
 | --- | --- | --- |
-| Dedicated deployment | Select an isolated staging and production topology, service/DB/Redis sizing, owners and access boundaries; do not reuse disposable Keycloak staging | [Managed PostgreSQL provider shortlist and staging-only selection preflight](production-provider-decision.md) now documented; no cloud account or deployment provisioned |
+| Dedicated deployment | Select an isolated staging and production topology, service/DB/Redis sizing, owners and access boundaries; do not reuse disposable Keycloak staging | [Managed PostgreSQL provider selection preflight](production-provider-decision.md) and an [offline create-only Terraform staging plan guard](staging-terraform-plan-guard.md) now documented; no cloud account or deployment provisioned |
 | HTTPS ingress | Trusted publicly valid TLS certificate, enforced HTTP→HTTPS redirect, only the reverse proxy exposes 443; internal API/DB/Redis are private; verify Host, forwarded-header trust and request body/time limits | [Loopback-only reference](https-ingress-reference.md) and configuration tests available; no actual public TLS deployment |
 | Browser security | Set exact HTTPS `EVIDENCEOS_WEB_ORIGIN`, protected cookies, CSP console audit on real deployed origin, HTTPS-only HSTS test; do not add `includeSubDomains` or preload before domain review | Local HTTP CSP and OIDC tests only |
 | Identity provider | Dedicated production issuer and confidential client; exact callback and logout allowlist, MFA policy, account offboarding, signing-key rotation, issuer/JWKS pinning and token expiry/revocation strategy | Real local Keycloak E2E; operational policy unverified |
