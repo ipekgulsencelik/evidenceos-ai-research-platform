@@ -218,3 +218,11 @@ jobs:
           EVIDENCEOS_DRILL_CONFIRM=isolated-synthetic-only bash scripts/drill_disposable_postgres_backup.sh
       - name: Build Web image
         run: docker build -t evidenceos-web:ci apps/web
+      - name: Verify local image identity and synthetic release preflight (no deployment)
+        run: |
+          python -m unittest discover -s scripts -p 'test_release_candidate_integrity.py' -v
+          python scripts/check_local_image_integrity.py evidenceos-api:ci evidenceos-web:ci
+          if python scripts/release_candidate_preflight.py deploy/release/release-candidate.example.json "${GITHUB_SHA}"; then
+            echo "Intentionally incomplete release candidate was accepted" >&2
+            exit 1
+          fi
