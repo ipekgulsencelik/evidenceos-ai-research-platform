@@ -40,7 +40,7 @@ class LoopbackHTTPHardeningTests(unittest.TestCase):
             )
             # 16 total headers, each within the per-field limit but
             # collectively over the 8 KiB application header budget.
-            extra = {f"X-Pad-{index}": "B" * 900 for index in range(11)}
+            extra = {f"X-Pad-{index}": "B" * 900 for index in range(10)}
             self.assertEqual(post(port, extra=extra)[0], 431)
             self.assertEqual(
                 db.execute("SELECT COUNT(*) FROM backup_alert_webhook_inbox").fetchone()[0],
