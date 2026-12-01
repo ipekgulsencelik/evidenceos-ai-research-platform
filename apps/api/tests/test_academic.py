@@ -221,9 +221,7 @@ def test_openalex_bibliographic_metadata() -> None:
             "id": "https://openalex.org/W2",
             "title": "Example",
             "type": "article",
-            "primary_location": {
-                "source": {"type": "journal", "display_name": "Example Journal"}
-            },
+            "primary_location": {"source": {"type": "journal", "display_name": "Example Journal"}},
             "biblio": {"volume": "12", "issue": "3", "first_page": "e10", "last_page": "e15"},
         }
     )
