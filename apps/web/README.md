@@ -7,6 +7,7 @@ A responsive Next.js / TypeScript / Tailwind CSS workspace backed by the existin
 - Live OpenAlex academic search (`query`, `limit`), author/year/DOI/source details.
 - Crossref DOI metadata verification with optional expected title.
 - Result-level **Verify DOI** shortcut that prefills the verification form.
+- Browser-local RIS and BibTeX downloads of up to 25 current search results, with duplicate identifiers removed. Generic partial records require manual metadata review; APA/Vancouver and reference-manager import acceptance remain pending. See [bibliography export](../../docs/bibliography-export.md).
 - Explicit loading, empty, offline, provider failure, and validation states.
 - No fake results, no credentials sent to the browser, and no scientific claim verification assertions.
 - Browser calls use same-origin Next.js API route handlers that forward requests to the existing FastAPI service. `BACKEND_API_URL` is server-side only.
@@ -40,7 +41,7 @@ Then open http://localhost:3000. Run `npm run check` and `npm run build` for qua
 
 ## Security and limitations
 
-Local development only: no identity, authorization, tenancy, or rate limiting. Do **not** expose this app directly on the public internet. The Next.js proxy validates parameters, forwards only fixed route paths, and never receives OpenAlex credentials. The backend reads the OpenAlex API key from root `.env`; secrets should never be committed to GitHub. This app only checks bibliographic records, **not** whether an article's conclusions support a scientific claim.
+Local development only by default. Optional OIDC Authorization Code + PKCE, encrypted browser sessions with Redis revocation, project-scoped RBAC and authenticated Redis API rate limits are implemented. Local and service-token modes are single-operator modes, not production tenant isolation. See [production readiness](../../docs/production-readiness.md). Do **not** expose this app directly on the public internet. The Next.js proxy validates parameters, forwards only fixed route paths, and never receives OpenAlex credentials. The backend reads the OpenAlex API key from root `.env`; secrets should never be committed to GitHub. This app only checks bibliographic records, **not** whether an article's conclusions support a scientific claim.
 
 The npm lockfile is committed; CI and Docker use `npm ci` for reproducible installs.
 
@@ -56,4 +57,8 @@ text to Groq. Max 8 MiB / 30 pages, no OCR, no PDF storage.
 Use the Scientific Literature Intelligence card below the metadata matrix.
 Upload a searchable PDF, consent to Groq processing of selected excerpts,
 and analyze. Up to five PDF profiles can be compared and exported as CSV.
-See docs/scientific-literature-intelligence.md in the repository root.
+See [scientific literature intelligence](../../docs/scientific-literature-intelligence.md).
+
+## Further documentation
+
+[Research workspace](../../docs/research-workspace.md) · [Research library](../../docs/research-library-gap-analysis.md) · [OIDC browser login](../../docs/oidc-browser-pkce.md) · [Master roadmap](../../docs/roadmap.md).
