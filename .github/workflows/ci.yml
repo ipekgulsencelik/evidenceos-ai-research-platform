@@ -170,6 +170,9 @@ jobs:
             echo "Untrusted recovery examples unexpectedly authorized progress" >&2
             exit 1
           fi
+      - name: Test atomic SQLite backup alert journal and local outbox
+        run: |
+          python -m unittest discover -s scripts -p 'test_backup_alert_sqlite_journal.py' -v
       - name: Build API image
         run: docker build -t evidenceos-api:ci apps/api
       - name: Verify synthetic encrypted backup and separate PostgreSQL restore
