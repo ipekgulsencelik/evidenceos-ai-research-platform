@@ -26,8 +26,12 @@ The academic workspace includes a separate Persistent citation library panel. Ch
 
 ## Remaining gates
 
-CI and browser acceptance, concurrent mutation and live OIDC/provider integration testing, persistent styled export, and pagination if the project quota is expanded. No public production approval is claimed.
+CI and browser acceptance, concurrent mutation and live OIDC/provider integration testing, browser download acceptance, and pagination if the project quota is expanded. No public production approval is claimed.
 
 ## Rich metadata policy
 
-New snapshots retain bounded optional Crossref fields only when the provider reports the requested DOI and the strict title/author identity gate passes. Journal names are accepted only for `journal-article`; page strings and article numbers are stored separately without inferring a page range or guessing missing fields. Existing snapshots remain immutable with nullable new columns; duplicate saves do not backfill them. No external refresh or automatic provider calls occur during migration. A dedicated refresh/versioning workflow and styled export remain future work. Downgrading 0007 discards the six added columns.
+New snapshots retain bounded optional Crossref fields only when the provider reports the requested DOI and the strict title/author identity gate passes. Journal names are accepted only for `journal-article`; page strings and article numbers are stored separately without inferring a page range or guessing missing fields. Existing snapshots remain immutable with nullable new columns; duplicate saves do not backfill them. No external refresh or automatic provider calls occur during migration. A dedicated refresh/versioning workflow remains future work. Downgrading 0007 discards the six added columns.
+
+## Persistent citation exports
+
+Select 1–25 unique saved records in the current project and choose APA 7 or Vancouver TXT/HTML drafts, BibTeX or RIS. The browser uses existing formatting strategies and the shared 4 MiB download guard; no provider requests or server-side file storage. Styled export rejects the whole selection if any record lacks journal article metadata or a year, rather than silently omitting records. Legacy records can be exported as generic BibTeX/RIS. Raw page strings are retained (RIS SP); article numbers are preserved separately as notes in machine formats. Styled drafts prefer source pages when both locators exist and include a review warning. Vancouver uses selection order, APA approximate alphabetical order. HTML escapes provider content. Review outputs against source publications, citation style rules and importer behavior. No DOCX or external reference-manager acceptance yet.
