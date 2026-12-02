@@ -31,7 +31,7 @@ export async function POST(request: NextRequest, context: Context): Promise<Next
       entry_ids: ids,
       consent_to_share_quotes: true,
     }),
-  });
+  }, { timeout: "aiAnalysis" });
   return NextResponse.json(result.body, {
     status: result.status, headers: gatewayResponseHeaders(result),
   });

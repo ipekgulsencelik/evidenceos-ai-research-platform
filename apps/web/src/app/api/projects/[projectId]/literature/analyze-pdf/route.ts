@@ -39,6 +39,7 @@ export async function POST(request: NextRequest, context: Context): Promise<Next
   const result = await callBackend(
     "/api/v1/projects/" + projectId + "/literature/analyze-pdf",
     { method: "POST", body: outgoing },
+    { timeout: "aiAnalysis" },
   );
   return NextResponse.json(result.body, {
     status: result.status, headers: gatewayResponseHeaders(result),

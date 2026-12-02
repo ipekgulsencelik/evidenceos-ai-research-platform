@@ -30,7 +30,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   outgoing.append("share_excerpts_with_ai", "true");
   const result = await callBackend("/api/v1/literature/analyze-pdf", {
     method: "POST", body: outgoing,
-  });
+  }, { timeout: "aiAnalysis" });
   return NextResponse.json(result.body, {
     status: result.status, headers: gatewayResponseHeaders(result),
   });
