@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { exportSavedCitations } from "./saved-citation-export";
+import { previewSavedJournalCitation } from "./journal-citation";
 import type { SavedCitation } from "./saved-citations";
 
 const project = "11111111-1111-4111-8111-111111111111";
@@ -23,7 +24,8 @@ test("saved APA and Vancouver drafts reuse formatting and escape HTML", () => {
   const vancouver = exportSavedCitations(project, [second, entry], "vancouver-txt");
   assert.match(vancouver.text, /1\. Example A\. Second paper/);
   assert.match(vancouver.text, /2\. Example A\. Adolescent health/);
-  assert.match(vancouver.text, /12\(3\):e10–e15/);
+  // NLM page ranges use a hyphen, as in the live Vancouver preview.
+  assert.match(vancouver.text, /12\(3\):e10-e15/);
 });
 
 test("missing journal or year blocks styled drafts without dropping entries", () => {
@@ -52,4 +54,23 @@ test("selection is bounded, unique and project scoped", () => {
   assert.throws(() => exportSavedCitations(project, [entry, entry], "ris"));
   assert.throws(() => exportSavedCitations(other, [entry], "ris"));
   assert.throws(() => exportSavedCitations(project, Array.from({ length: 26 }, (_, i) => ({ ...entry, doi: "10.1234/" + i })), "ris"));
+});
+
+test("stored page ranges use the style's dash; lists stay as reported", () => {
+  const pagesOf = (pages: string, style: "apa7" | "vancouver") =>
+    previewSavedJournalCitation({ ...entry, pages }, style);
+  for (const [source, apa, vancouver] of [
+    ["10-15", "10–15", "10-15"],
+    ["10–15", "10–15", "10-15"],
+    ["10 - 15", "10–15", "10-15"],
+    ["S1-S9", "S1–S9", "S1-S9"],
+    ["e10-e15", "e10–e15", "e10-e15"],
+    ["10-15, 20-25", "10-15, 20-25", "10-15, 20-25"],
+    ["e1234", "e1234", "e1234"],
+  ]) {
+    const a = pagesOf(source, "apa7"), v = pagesOf(source, "vancouver");
+    assert.ok(a.ok && v.ok, source);
+    assert.ok(a.text.includes("(3), " + apa + ". "), source + " -> " + a.text);
+    assert.ok(v.text.includes("12(3):" + vancouver + ". "), source + " -> " + v.text);
+  }
 });
