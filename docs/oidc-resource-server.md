@@ -59,14 +59,27 @@ screenshots.
 - The signing key is fetched from **one statically configured HTTPS JWKS URL**;
   token-provided key links (`jku`, `x5u`) are never consulted.
 - JWKS retrieval disables redirects, limits the response size and keys, and
-  caches keys for at most five minutes.
+  refreshes the key cache every five minutes.
+- If a scheduled refresh fails (provider outage, network error, malformed
+  JWKS), the **previously fetched keys** stay usable for
+  `EVIDENCEOS_OIDC_JWKS_MAX_STALE_SECONDS` (default 3600, maximum 86400; `0`
+  disables the grace). Refresh is retried at most every five seconds, other
+  requests do not wait behind a slow refresh, and each failure is logged as
+  `security.oidc_jwks_refresh_failed`. A token whose `kid` is not in the
+  cached set is never accepted from the stale cache: it returns 503 until the
+  provider is reachable again.
 - The verifier validates signature, exact `iss`, configured API `aud`,
   `exp`, `iat`, optional `nbf`, and a nonempty string `sub`.
 - Identity becomes a pseudonymous, issuer-scoped key used by database-backed
   project membership filtering, not a client-controlled account name.
 - Untrusted, invalid or expired tokens return 401 without disclosing secrets.
-  If trusted signing keys are unavailable, the API returns 503 rather than
-  bypassing verification.
+  If trusted signing keys are unavailable (no keys fetched yet, stale grace
+  exhausted, or an unknown `kid` during an outage), the API returns 503 rather
+  than bypassing verification.
+- Trade-off: during the stale grace, a key the provider has just removed (for
+  example after a key compromise) is still accepted until the JWKS endpoint is
+  reachable again or the grace ends. Choose the grace to match your key
+  rotation and incident-response policy.
 
 ## Known limits / work remaining
 
