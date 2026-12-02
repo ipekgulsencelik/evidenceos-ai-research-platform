@@ -96,3 +96,43 @@ test("a last page alone is not printed as the article's page", () => {
   assert.ok(single.ok);
   assert.match(single.text, /12\(2\), e123\. https:/);
 });
+test("an issue without a volume is formatted per style", () => {
+  const issueOnly = {...work, volume: null};
+  const apa = previewJournalCitation(issueOnly, check, "apa7");
+  assert.ok(apa.ok);
+  assert.match(apa.text, /Example Journal, \(2\), 10–15\. https:/);
+  assert.ok(apa.warnings.some(w => w.includes("unavailable")));
+  // NLM (Citing Medicine) form for a missing volume: year;(issue):pages.
+  const vancouver = previewJournalCitation(issueOnly, check, "vancouver");
+  assert.ok(vancouver.ok);
+  assert.match(vancouver.text, /2025;\(2\):10-15\. doi:/);
+});
+test("a verified DOI with a different title says why, not 'verify again'", () => {
+  const result = previewJournalCitation({...work, title: "Research and health."}, check, "apa7");
+  assert.equal(result.ok, false);
+  assert.ok(!result.ok && /titles differ/.test(result.reason));
+  const unverified = previewJournalCitation(work, {...check, status: "title_mismatch"}, "apa7");
+  assert.ok(!unverified.ok && /verify its matching DOI/.test(unverified.reason));
+});
+test("DOI keeps its registered case and is percent-encoded only in the APA URL", () => {
+  const sici = "10.1002/(SICI)1097-4636(199707)36:1<1::AID-JBM1>3.0.CO;2-T";
+  const siciWork = {...work, doi: "https://doi.org/" + sici.toLowerCase()};
+  const siciCheck = {...check, doi: sici, metadata: {...check.metadata!, doi: sici}};
+  const apa = previewJournalCitation(siciWork, siciCheck, "apa7");
+  assert.ok(apa.ok);
+  assert.ok(apa.text.endsWith(
+    " https://doi.org/10.1002/(SICI)1097-4636(199707)36:1%3C1::AID-JBM1%3E3.0.CO;2-T"));
+  const vancouver = previewJournalCitation(siciWork, siciCheck, "vancouver");
+  assert.ok(vancouver.ok);
+  assert.ok(vancouver.text.endsWith(" doi: " + sici + "."));
+});
+test("letters that expand when uppercased are kept as one initial", () => {
+  const authors: CitationAuthor[] = [{ given_name: "ßigrid", family_name: "Muster", literal_name: null, orcid: null },
+    { given_name: "ömer Ali", family_name: "Şahin", literal_name: null, orcid: null }];
+  const apa = previewJournalCitation(work, {...check, crossref_authors: authors}, "apa7");
+  assert.ok(apa.ok);
+  assert.match(apa.text, /^Muster, ß\., & Şahin, Ö\. A\. \(/);
+  const vancouver = previewJournalCitation(work, {...check, crossref_authors: authors}, "vancouver");
+  assert.ok(vancouver.ok);
+  assert.match(vancouver.text, /^Muster ß, Şahin ÖA\. /);
+});
