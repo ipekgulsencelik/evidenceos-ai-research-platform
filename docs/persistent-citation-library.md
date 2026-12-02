@@ -1,13 +1,25 @@
 # Persistent citation library — persistence foundation
 
-This increment introduces a project-scoped bibliographic identity snapshot, independent of PDF analyses and browser-local formatted drafts. It is not exposed by HTTP yet.
+This increment introduces a project-scoped bibliographic identity snapshot, independent of PDF analyses and browser-local formatted drafts. The backend REST API is now implemented; browser integration is pending.
 
 - The application use case calls the existing Crossref provider and strict title/DOI enrichment path. It does not accept a client-supplied verified flag or author list.
 - The frozen domain entity retains DOI, title, publication year, structured source-reported authors, verification time and project ID. ORCID is provider-reported, not independently verified. Journal/volume/pages and formatted drafts are not persisted yet.
 - Migration 0006 creates saved_citations with a composite project_id/doi primary key, cascading project foreign key and bounded year constraint.
-- The PostgreSQL adapter uses atomic INSERT ON CONFLICT DO NOTHING. Duplicate saves return the original snapshot; no silent replacement. Every read and delete includes project ID. The caller owns commit/rollback. List reads are bounded to 100; a total collection quota and pagination remain pending.
+- The PostgreSQL adapter uses atomic INSERT ON CONFLICT DO NOTHING. Duplicate saves return the original snapshot; no silent replacement. Every read and delete includes project ID. The caller owns commit/rollback. List reads and total collection size are bounded to 100 per project. A PostgreSQL project-row lock serializes inserts to enforce the quota. Pagination remains pending.
 - Tests cover server-side rejection, duplicate behavior, real PostgreSQL persistence and repository project scoping.
+
+## Backend REST API
+
+Routes under `/api/v1/projects/{project_id}/citations`:
+
+| Method | Permission | Contract |
+| --- | --- | --- |
+| GET | READ | List up to 100 snapshots; optional `limit` from 1 to 100 |
+| POST | WRITE | Accept only DOI and expected title; verify through Crossref; return the stored snapshot |
+| DELETE | WRITE | Accept DOI as a query parameter; return 204, or 404 for a missing citation |
+
+All three routes use the existing authenticated route dependencies. POST also consumes the high-cost quota when rate limiting is enabled. The existing shared HTTP client timeout applies to Crossref. Verification is performed outside the write transaction. The existing operator bypass and project role policy are unchanged. Writes are covered by the existing access-decision audit, which records authorization decisions rather than operation success.
 
 ## Remaining gates
 
-Wire the adapter into application composition and transaction handling, enforce existing project READ/WRITE permissions before provider calls, register cost/rate-limit and timeout policies, implement API schemas and tests for unauthorized/cross-project calls, and then integrate the frontend. Repository scoping alone is not authorization. Provider calls should happen before opening a write transaction in the eventual endpoint. The current browser-local collection remains unchanged. No production approval or full citation conformance is claimed.
+Validate CI and real deployment behavior. Add the browser proxy and its timeout configuration, frontend integration, pagination/filtering, and end-to-end acceptance with real identity and provider services. The current browser-local formatted collection remains unchanged. No production approval or full citation conformance is claimed.
