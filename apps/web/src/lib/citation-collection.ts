@@ -1,6 +1,6 @@
 /** Local, bounded collection of source-matched journal drafts. */
 import type { AcademicWork, CitationCheck } from "./academic";
-import { previewJournalCitation, type JournalCitationStyle } from "./journal-citation";
+import { previewJournalCitation, type JournalCitationStyle, type CitationSpan } from "./journal-citation";
 
 export const COLLECTION_LIMIT = 25;
 export interface CitationEntry {
@@ -10,6 +10,7 @@ export interface CitationEntry {
   readonly year: number;
   readonly apa7: string;
   readonly vancouver: string;
+  readonly spans: Readonly<Record<JournalCitationStyle, readonly CitationSpan[]>>;
   readonly warnings: Readonly<Record<JournalCitationStyle, readonly string[]>>;
 }
 export type CollectionUpdate =
@@ -30,7 +31,7 @@ export function addCitation(entries: readonly CitationEntry[], work: AcademicWor
   const authorKey = authors.map(a => (a.literal_name || a.family_name || "").trim() + " " + (a.given_name || "").trim()).join("\u001f");
   return { ok: true, entries: [...entries, {
     doi, title: work.title, authorKey, year: work.publication_year,
-    apa7: apa.text, vancouver: vancouver.text, warnings: { apa7: apa.warnings, vancouver: vancouver.warnings },
+    apa7: apa.text, vancouver: vancouver.text, spans: { apa7: apa.spans, vancouver: vancouver.spans }, warnings: { apa7: apa.warnings, vancouver: vancouver.warnings },
   }] };
 }
 
