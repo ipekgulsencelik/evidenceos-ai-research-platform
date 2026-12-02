@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import test from "node:test";
 
-import { authorizationScope, browserOidcSettings } from "./oidc-client.ts";
+import * as oidc from "openid-client";
+
+import { authorizationParameters, authorizationScope, browserOidcSettings } from "./oidc-client.ts";
 import {
   FLOW_COOKIE, SESSION_COOKIE, openCookie, openSessionRecord, readFlow, readSession,
   sealCookie, sealSessionRecord, sessionKeyConfigured, sessionLifetimes,
@@ -142,4 +144,50 @@ test("offline_access is opt-in, exact-valued and fails closed on typos", () => {
     assert.equal(browserOidcSettings(), null, value);
   }
   delete process.env.EVIDENCEOS_OIDC_WEB_OFFLINE_ACCESS;
+});
+
+test("prompt=consent is opt-in, only with offline_access, and fails closed otherwise", () => {
+  configure();
+  delete process.env.EVIDENCEOS_OIDC_WEB_OFFLINE_ACCESS;
+  delete process.env.EVIDENCEOS_OIDC_WEB_OFFLINE_ACCESS_PROMPT_CONSENT;
+  assert.equal(browserOidcSettings()?.offlineAccessPromptConsent, false);
+  assert.deepEqual(authorizationParameters(browserOidcSettings()!), { scope: "openid" });
+
+  process.env.EVIDENCEOS_OIDC_WEB_OFFLINE_ACCESS = "true";
+  assert.deepEqual(authorizationParameters(browserOidcSettings()!),
+    { scope: "openid offline_access" });
+  process.env.EVIDENCEOS_OIDC_WEB_OFFLINE_ACCESS_PROMPT_CONSENT = "true";
+  assert.deepEqual(authorizationParameters(browserOidcSettings()!),
+    { scope: "openid offline_access", prompt: "consent" });
+
+  // Consent without offline_access is a misconfiguration, never silently ignored.
+  for (const offline of ["false", ""]) {
+    process.env.EVIDENCEOS_OIDC_WEB_OFFLINE_ACCESS = offline;
+    assert.equal(browserOidcSettings(), null, offline);
+  }
+  process.env.EVIDENCEOS_OIDC_WEB_OFFLINE_ACCESS = "true";
+  for (const value of ["1", "yes", "consent", "TRUE"]) {
+    process.env.EVIDENCEOS_OIDC_WEB_OFFLINE_ACCESS_PROMPT_CONSENT = value;
+    assert.equal(browserOidcSettings(), null, value);
+  }
+  // Defensive: the helper itself never emits prompt without offline_access.
+  assert.deepEqual(authorizationParameters({
+    offlineAccess: false, offlineAccessPromptConsent: true,
+  }), { scope: "openid" });
+  delete process.env.EVIDENCEOS_OIDC_WEB_OFFLINE_ACCESS;
+  delete process.env.EVIDENCEOS_OIDC_WEB_OFFLINE_ACCESS_PROMPT_CONSENT;
+});
+
+test("authorization URL carries prompt=consent only when configured", () => {
+  const config = new oidc.Configuration({
+    issuer: "https://idp.example/tenant",
+    authorization_endpoint: "https://idp.example/tenant/authorize",
+  }, "web-client");
+  const url = (consent: boolean) => oidc.buildAuthorizationUrl(config, {
+    redirect_uri: "http://127.0.0.1:3001/auth/callback",
+    ...authorizationParameters({ offlineAccess: true, offlineAccessPromptConsent: consent }),
+  });
+  assert.equal(url(true).searchParams.get("scope"), "openid offline_access");
+  assert.deepEqual(url(true).searchParams.getAll("prompt"), ["consent"]);
+  assert.equal(url(false).searchParams.has("prompt"), false);
 });

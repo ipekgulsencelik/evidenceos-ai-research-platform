@@ -16,6 +16,7 @@ const settings: BrowserOidcSettings = {
   apiAudience: "evidenceos-api-staging", secureCookies: false,
   lifetimes: { idleSeconds: 1800, absoluteSeconds: 28800 },
   offlineAccess: false,
+  offlineAccessPromptConsent: false,
 };
 
 test("only a trusted HTTPS end-session endpoint under the exact issuer is accepted", () => {

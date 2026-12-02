@@ -119,9 +119,19 @@ Leave it unset for Keycloak: Keycloak already issues refresh tokens for
 `openid`, and its `offline_access` tokens are **offline tokens** that survive
 the Keycloak browser session and RP-Initiated Logout. The provider must also
 allow the scope for the web client (and may show a consent screen). Per OIDC
-Core, a provider may ignore `offline_access` unless `prompt=consent` is sent;
-this release does not send it, so confirm that your provider actually returns
-a refresh token (sessions otherwise stay short, which is safe).
+Core §11, a provider may ignore `offline_access` unless the request also
+carries `prompt=consent`. If your provider returns no refresh token with
+`offline_access` alone (sessions then stay short, which is safe), also set
+`EVIDENCEOS_OIDC_WEB_OFFLINE_ACCESS_PROMPT_CONSENT=true`.
+
+- Exact `true`/`false` only (unset = `false`). Setting it to `true` while
+  `offline_access` is off is treated as a misconfiguration: OIDC sign-in is
+  disabled (503) instead of silently ignoring it.
+- Trade-off: with `prompt=consent` the provider shows its consent screen on
+  **every** sign-in (Entra ID and Auth0 do), not only the first. Enable it
+  only if the provider otherwise withholds the refresh token.
+- The parameters are built from server configuration only; a request can
+  never add or remove `prompt` or scopes.
 
 EvidenceOS idle and absolute limits apply either way: an offline refresh token
 never keeps an EvidenceOS session alive beyond them.
