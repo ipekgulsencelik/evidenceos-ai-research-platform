@@ -11,6 +11,7 @@ from evidenceos.presentation.api.evidence_schemas import (
     AssessEvidenceRequest,
     EvidenceReportResponse,
 )
+from evidenceos.presentation.api.rate_limits import high_cost
 
 router = APIRouter(prefix="/evidence", tags=["evidence"])
 
@@ -23,7 +24,7 @@ def get_evidence_judge(request: Request) -> EvidenceJudge:
     )
 
 
-@router.post("/assess", response_model=EvidenceReportResponse)
+@router.post("/assess", response_model=EvidenceReportResponse, dependencies=[high_cost()])
 async def assess_evidence(
     payload: AssessEvidenceRequest,
     judge: Annotated[EvidenceJudge, Depends(get_evidence_judge)],

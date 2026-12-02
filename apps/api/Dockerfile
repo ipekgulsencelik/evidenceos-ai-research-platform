@@ -1,5 +1,5 @@
-FROM ghcr.io/astral-sh/uv:0.10.0 AS uv-bin
-FROM python:3.12-slim
+FROM ghcr.io/astral-sh/uv:0.10.12@sha256:72ab0aeb448090480ccabb99fb5f52b0dc3c71923bffb5e2e26517a1c27b7fec AS uv-bin
+FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -9,11 +9,11 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 COPY --from=uv-bin /uv /uvx /usr/local/bin/
 WORKDIR /app
-COPY pyproject.toml README.md ./
+COPY pyproject.toml uv.lock README.md ./
 COPY src ./src
 COPY migrations ./migrations
 COPY alembic.ini ./alembic.ini
-RUN uv sync --no-dev --no-editable && \
+RUN uv sync --locked --no-dev --no-editable && \
     useradd --uid 10001 --create-home appuser && \
     chown -R appuser:appuser /app
 USER appuser

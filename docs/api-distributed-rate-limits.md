@@ -9,9 +9,12 @@ not a complete denial-of-service defense.
 
 - Every verified issuer-scoped `Principal.key` receives a global quota of
   **120 requests per 60-second window** by default.
-- A subset of expensive POST/PUT operations (evidence assessment, PDF
-  passage extraction, PDF analysis, semantic gaps and methodology review)
-  also receives a narrower **12 requests per 60-second window** quota.
+- Expensive operations (evidence assessment, PDF passage extraction, PDF
+  analysis, semantic gaps and methodology review) also receive a narrower
+  **12 requests per 60-second window** quota. Each such route opts in
+  explicitly with `dependencies=[high_cost()]`; the cost class is never
+  inferred from the URL or HTTP method, and a test pins the exact set. If the
+  matched route cannot be resolved, the stricter quota is charged.
 - Both quotas are checked and incremented by **one atomic Redis Lua
   operation**. Denied requests consume neither quota. Counters expire
   60 seconds after the first admitted request in each window.

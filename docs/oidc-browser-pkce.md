@@ -72,16 +72,80 @@ a POST-only **Sign out** action. Local and service-token modes remain intact.
   session, the BFF asks FastAPI to verify the **access token**, issuer,
   signature, expiry and API-specific audience. FastAPI continues verifying
   the token and project membership on every proxied request.
-- Access tokens are stored only in an **AES-256-GCM encrypted HttpOnly**
-  cookie. The key is kept on the Next.js server. No access or refresh token
-  is returned to browser JavaScript or displayed in page HTML.
-- Every cookie includes a cryptographically random, 256-bit session ID.
-  Redis stores only a SHA-256 fingerprint of that ID, with a TTL never longer
-  than the cookie. Every workspace request and backend API call checks the
-  centralized record; logout atomically deletes it. Redis outages deny access,
-  not bypass revocation.
-- Session duration is capped to 10 minutes and shortened to the IdP token
-  lifetime. There is **no silent refresh** and no refresh token storage.
+- The browser cookie (**AES-256-GCM encrypted, HttpOnly**) carries only a
+  cryptographically random, 256-bit session ID and the absolute expiry. It
+  contains **no access or refresh token**.
+- Tokens are kept server-side in a Redis session record, itself sealed with
+  AES-256-GCM under the Next.js server key (separate purpose/AAD from the
+  cookie). The Redis key is a SHA-256 fingerprint of the session ID. No access
+  or refresh token is returned to browser JavaScript or displayed in page HTML.
+- Every workspace request and backend API call checks the centralized record;
+  logout atomically deletes it, which also discards the refresh token. Redis
+  outages deny access, not bypass revocation.
+
+### Session lifetime and token refresh
+
+- **Idle timeout** (`EVIDENCEOS_WEB_SESSION_IDLE_SECONDS`, default 1800,
+  300–86400): every authenticated request slides the Redis TTL; a session
+  with no requests for this long ends.
+- **Absolute limit** (`EVIDENCEOS_WEB_SESSION_ABSOLUTE_SECONDS`, default 28800
+  = 8 h, at least the idle timeout, max 604800): the session ends this long
+  after sign-in regardless of activity. Refresh never extends it.
+- When the stored access token is within 60 seconds of expiry, the BFF
+  redeems the refresh token at the pinned provider (server-to-server, client
+  secret authenticated). A Redis lock (15 s) ensures **one replica** redeems a
+  given refresh token; concurrent requests wait for and reuse the result, so
+  providers with refresh-token rotation and reuse detection are supported.
+  Rotated refresh tokens replace the stored one.
+- `invalid_grant` (refresh token revoked, expired or reused at the IdP) ends
+  the session centrally (401, sign in again). If the IdP is unreachable, a
+  still-valid access token keeps being used; once it expires, API calls
+  return 503 until the IdP is back. An outage is never treated as a logout
+  and never extends any lifetime.
+- Refreshed tokens are written with Redis `SET XX`, so a logout that happens
+  while a refresh is in flight is never undone.
+- If the provider issues **no refresh token** to the web client, the session
+  ends 30 seconds before the access token expires, as before.
+
+### `offline_access` (opt-in)
+
+Some providers (for example Microsoft Entra ID and Auth0) only issue a refresh
+token when the `offline_access` scope is requested. Set
+`EVIDENCEOS_OIDC_WEB_OFFLINE_ACCESS=true` to request `openid offline_access`.
+Only the exact values `true` and `false` (or unset, meaning `false`) are
+accepted; anything else disables OIDC sign-in (503) rather than guessing.
+
+Leave it unset for Keycloak: Keycloak already issues refresh tokens for
+`openid`, and its `offline_access` tokens are **offline tokens** that survive
+the Keycloak browser session and RP-Initiated Logout. The provider must also
+allow the scope for the web client (and may show a consent screen). Per OIDC
+Core §11, a provider may ignore `offline_access` unless the request also
+carries `prompt=consent`. If your provider returns no refresh token with
+`offline_access` alone (sessions then stay short, which is safe), also set
+`EVIDENCEOS_OIDC_WEB_OFFLINE_ACCESS_PROMPT_CONSENT=true`.
+
+- Exact `true`/`false` only (unset = `false`). Setting it to `true` while
+  `offline_access` is off is treated as a misconfiguration: OIDC sign-in is
+  disabled (503) instead of silently ignoring it.
+- Trade-off: with `prompt=consent` the provider shows its consent screen on
+  **every** sign-in (Entra ID and Auth0 do), not only the first. Enable it
+  only if the provider otherwise withholds the refresh token.
+- The parameters are built from server configuration only; a request can
+  never add or remove `prompt` or scopes.
+
+EvidenceOS idle and absolute limits apply either way: an offline refresh token
+never keeps an EvidenceOS session alive beyond them.
+
+### Sign-out
+
+Logout deletes the server-side session record, including the refresh token,
+then revokes that refresh token at the provider's RFC 7009 revocation
+endpoint (server-to-server, client-authenticated, 3 s bound) before the
+RP-Initiated Logout redirect. The token is sent only to a revocation endpoint
+on the pinned issuer's origin and path. Revocation is best effort: providers
+without a revocation endpoint (for example Entra ID) or a failed call do not
+block logout, because the only copy of the token has already been deleted
+and it never reached the browser.
 - OIDC mode redirects unauthenticated HTML requests to login, returns 401
   for API requests, and rejects cross-origin state-changing API requests.
   Logout requires a same-origin POST with a non-safelisted header; exact `Origin` is checked when present, and missing `Origin` requires `Sec-Fetch-Site: same-origin`.
@@ -99,7 +163,7 @@ valid until its expiry or provider-side revocation. Also, already-in-flight
 API requests may finish after logout. The app now requests RP-Initiated Logout when supported by the
 configured provider. If discovery is unavailable, the local session remains
 revoked while the user receives an explicit warning; IdP logout is not claimed.
-A Keycloak confirmation screen may require user action. For higher assurance, add token revocation/introspection as
+A Keycloak confirmation screen may require user action. For higher assurance, add access-token introspection as
 supported by the provider, device/session inventory, anomaly detection,
 IdP-specific token lifecycle policy, replay protection for OAuth transaction
 cookies, and automated real-provider integration tests. Deploy only with

@@ -87,7 +87,7 @@ class IngressRuntimeAcceptance(unittest.TestCase):
                 "-v", f"{root / 'nginx.conf'}:/etc/nginx/conf.d/default.conf:ro",
                 "-v", f"{cert}:/etc/nginx/ingress-tls/fullchain.pem:ro",
                 "-v", f"{key}:/etc/nginx/ingress-tls/privkey.pem:ro",
-                "nginx:stable-alpine",
+                "nginx:stable-alpine@sha256:8eb04fe3b385090e9aa02961f77398ad09b6bf33ab07f6669a5bb7acce22c0d3",
             ])
             for _ in range(25):
                 try:

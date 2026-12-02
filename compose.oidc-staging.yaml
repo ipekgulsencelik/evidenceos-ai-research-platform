@@ -5,7 +5,7 @@ name: evidenceos-oidc-staging
 
 services:
   db:
-    image: postgres:16-alpine
+    image: postgres:16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
     environment:
       POSTGRES_DB: evidenceos_staging
       POSTGRES_USER: staging
@@ -19,7 +19,7 @@ services:
       retries: 15
 
   redis:
-    image: redis:7-alpine
+    image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
     environment:
       REDIS_PASSWORD: ${STAGING_REDIS_PASSWORD:?Generate .env.oidc-staging first}
     command: ["sh", "-c", "exec redis-server --save \"\" --appendonly no --requirepass \"$$REDIS_PASSWORD\""]

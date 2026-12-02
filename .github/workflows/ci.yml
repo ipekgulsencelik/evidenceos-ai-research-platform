@@ -14,16 +14,29 @@ jobs:
       run:
         working-directory: apps/api
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install uv
-        uses: astral-sh/setup-uv@v6
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
+          # Same uv as the API image (apps/api/Dockerfile); checked below.
+          version: "0.10.12"
           enable-cache: true
-          cache-dependency-glob: apps/api/pyproject.toml
+          cache-dependency-glob: |
+            apps/api/pyproject.toml
+            apps/api/uv.lock
+      - name: CI uses the same uv as the API image
+        run: |
+          image=$(sed -nE 's#^FROM ghcr\.io/astral-sh/uv:([0-9.]+)@.*#\1#p' Dockerfile)
+          actual=$(uv --version | awk '{print $2}')
+          if [ -z "$image" ] || [ "$image" != "$actual" ]; then
+            echo "::error::CI uv '$actual' differs from apps/api/Dockerfile uv '$image'; update setup-uv 'version' in both CI jobs together with the Dockerfile"
+            exit 1
+          fi
+          echo "uv $actual matches apps/api/Dockerfile"
       - name: Install Python
         run: uv python install 3.12
-      - name: Sync pinned dependencies
-        run: uv sync
+      - name: Sync locked dependencies
+        run: uv sync --locked
       - name: Ruff lint
         run: uv run ruff check .
       - name: Ruff format
@@ -34,7 +47,7 @@ jobs:
         run: uv run pytest --cov=evidenceos --cov-report=term-missing --cov-fail-under=80
       - name: Atomic shared rate limits against disposable Redis
         run: |
-          docker run -d --name evidenceos-api-rate-redis -p 127.0.0.1:16379:6379 redis:7-alpine redis-server --save "" --appendonly no --requirepass ci-only-rate-limit-password-01234567890123456789
+          docker run -d --name evidenceos-api-rate-redis -p 127.0.0.1:16379:6379 redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe redis-server --save "" --appendonly no --requirepass ci-only-rate-limit-password-01234567890123456789
           trap 'docker rm -f evidenceos-api-rate-redis' EXIT
           for attempt in 1 2 3 4 5 6 7 8 9 10; do
             if docker exec -e REDISCLI_AUTH=ci-only-rate-limit-password-01234567890123456789 evidenceos-api-rate-redis redis-cli ping | grep -q PONG; then
@@ -48,7 +61,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:16-alpine
+        image: postgres:16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
         env:
           POSTGRES_USER: evidenceos
           POSTGRES_PASSWORD: ci-only-password
@@ -66,10 +79,12 @@ jobs:
       EVIDENCEOS_TEST_DATABASE_URL: postgresql+asyncpg://evidenceos:ci-only-password@127.0.0.1:5432/evidenceos_test
       EVIDENCEOS_DATABASE_URL: postgresql+asyncpg://evidenceos:ci-only-password@127.0.0.1:5432/evidenceos_test
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.10.12" # keep equal to the quality job and apps/api/Dockerfile
       - run: uv python install 3.12
-      - run: uv sync
+      - run: uv sync --locked
       - name: Apply migration
         run: uv run alembic upgrade head
       - name: PostgreSQL tests
@@ -79,7 +94,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       redis:
-        image: redis:7-alpine
+        image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
         ports:
           - 6379:6379
         options: >-
@@ -89,8 +104,8 @@ jobs:
       run:
         working-directory: apps/web
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '22'
           cache: npm
@@ -117,7 +132,7 @@ jobs:
   docker:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Validate Compose and protected Redis service
         run: |
           cp .env.example .env

@@ -15,7 +15,16 @@ This checklist is the detailed Phase 5 gate of the [master roadmap](roadmap.md).
 - Verified OIDC Authorization Code + PKCE browser sign-in, independent
   JWT validation by the API, project-scoped RBAC and owner-managed membership.
 - Centrally revocable browser sessions, CSRF defense, provider logout,
-  pseudonymous project identities and a short cookie lifetime.
+  pseudonymous project identities and bounded idle/absolute session lifetimes.
+- Encrypted server-side token storage and refresh; opt-in offline_access and
+  refresh-token revocation on logout. An independently stolen access JWT may
+  remain valid until expiry. Fresh real-provider acceptance of these changes
+  is still required.
+- Bounded JWKS cache outage tolerance, explicit route permissions and cost
+  limits, route-specific proxy timeouts, and resource-capped PDF subprocesses.
+- Locked Python and npm installs, pinned CI actions and container digests
+  (documented Keycloak exception), and matching uv versions in CI and image.
+  See [supply-chain gates](supply-chain-hardening.md).
 - Nonce-based **script** CSP, frame protection, no-sniff, referrer and
   permissions headers; HSTS configured for `EVIDENCEOS_APP_ENV=production`.
   The style CSP remains transitional (`style-src 'unsafe-inline'`).
@@ -26,7 +35,7 @@ This checklist is the detailed Phase 5 gate of the [master roadmap](roadmap.md).
 - Deterministic CI: Python Ruff, mypy, pytest (coverage minimum 80%),
   PostgreSQL integration, Redis atomic quota tests, TypeScript/Node tests,
   npm audit and API/web Docker builds.
-- An operator-run disposable Keycloak browser E2E and Redis 429 acceptance
+- An earlier operator-run disposable Keycloak browser E2E and Redis 429 acceptance
   flow have passed **locally**. These are not continuous production smoke
   tests.
 

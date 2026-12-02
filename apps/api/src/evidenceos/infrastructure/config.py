@@ -21,6 +21,9 @@ class Settings(BaseSettings):
     oidc_issuer: str | None = None
     oidc_audience: str | None = None
     oidc_jwks_url: str | None = None
+    # After the 5-minute JWKS cache expires, a failed refresh may keep using the
+    # last fetched keys for this long. 0 disables the grace (fail closed at once).
+    oidc_jwks_max_stale_seconds: int = Field(default=3600, ge=0, le=86400)
     database_url: str = Field(min_length=1)
     cors_origins: list[str] = Field(default_factory=list)
     openalex_api_key: str | None = None
@@ -28,6 +31,10 @@ class Settings(BaseSettings):
     groq_api_key: str | None = None
     groq_model: str = "openai/gpt-oss-20b"
     research_timeout_seconds: float = Field(default=8.0, ge=1.0, le=30.0)
+    # Each PDF is parsed in a separate, killable process with these bounds.
+    pdf_parse_timeout_seconds: float = Field(default=20.0, ge=1.0, le=120.0)
+    pdf_parse_max_concurrency: int = Field(default=2, ge=1, le=16)
+    pdf_parse_memory_mb: int = Field(default=1024, ge=256, le=8192)
     rate_limit_enabled: bool = False
     rate_limit_redis_url: str | None = None
     rate_limit_redis_password: str | None = None

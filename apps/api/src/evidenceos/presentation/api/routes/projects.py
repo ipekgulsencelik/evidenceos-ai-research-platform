@@ -11,8 +11,9 @@ from evidenceos.application.use_cases.projects import (
     GetProject,
 )
 from evidenceos.application.use_cases.workspace import ListResearchProjects
-from evidenceos.domain.entities.access import Principal
+from evidenceos.domain.entities.access import Principal, ProjectAction
 from evidenceos.domain.ports.repositories import UnitOfWorkFactory
+from evidenceos.presentation.api.access import project_permission
 from evidenceos.presentation.api.dependencies import get_uow_factory
 from evidenceos.presentation.api.schemas import CreateProjectRequest, ProjectResponse
 from evidenceos.presentation.api.security import validate_service_credential
@@ -35,7 +36,11 @@ async def create_project(
     return ProjectResponse.from_entity(project)
 
 
-@router.get("/{project_id}", response_model=ProjectResponse)
+@router.get(
+    "/{project_id}",
+    response_model=ProjectResponse,
+    dependencies=[project_permission(ProjectAction.READ)],
+)
 async def get_project(
     project_id: UUID,
     uow_factory: Annotated[UnitOfWorkFactory, Depends(get_uow_factory)],

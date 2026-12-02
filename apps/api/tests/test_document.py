@@ -6,11 +6,13 @@ from collections.abc import Iterator
 import pytest
 from fastapi.testclient import TestClient
 from pypdf import PdfWriter
+from pypdf.errors import LimitReachedError, PdfStreamError, PyPdfError
 from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
 
 from evidenceos.application.use_cases.document import InvalidDocumentClaim, RetrievePdfPassages
 from evidenceos.domain.entities.document import DocumentPage, ExtractedDocument
 from evidenceos.infrastructure.config import Settings
+from evidenceos.infrastructure.providers import pypdf_document
 from evidenceos.infrastructure.providers.pypdf_document import (
     MAX_PDF_BYTES,
     InvalidPdfDocument,
@@ -181,3 +183,32 @@ def test_pdf_upload_endpoint_validates_claim(api_client: TestClient) -> None:
         data={"claim": "short"},
     )
     assert result.status_code == 422
+
+
+@pytest.mark.parametrize(
+    ("raised", "expected"),
+    [
+        (LimitReachedError("Reached maximum number of tokens per stream."), PdfTooLarge),
+        (PdfStreamError("Stream has ended unexpectedly"), InvalidPdfDocument),
+        (PyPdfError("generic pypdf failure"), InvalidPdfDocument),
+    ],
+)
+def test_every_pypdf_error_maps_to_a_client_error(
+    monkeypatch: pytest.MonkeyPatch, raised: Exception, expected: type[Exception]
+) -> None:
+    """Regression: pypdf errors outside PdfReadError used to escape as HTTP 500."""
+
+    class FailingPage:
+        def extract_text(self) -> str:
+            raise raised
+
+    class FailingReader:
+        is_encrypted = False
+        pages = [FailingPage()]
+
+        def __init__(self, *args: object, **kwargs: object) -> None: ...
+
+    monkeypatch.setattr(pypdf_document, "PdfReader", FailingReader)
+    with pytest.raises(expected) as caught:
+        PypdfTextExtractor().extract(sample_pdf("Ignored."), "paper.pdf")
+    assert caught.value.__cause__ is raised

@@ -1,236 +1,181 @@
 # EvidenceOS — Research Intelligence Platform
 
-EvidenceOS is a source-grounded academic research MVP with OpenAlex search, DOI checking, PDF passage and literature analysis, research-project persistence, and optional consent-gated AI-assisted workflows. It supports project-scoped OIDC authentication, RBAC and local security regressions. Legal research, scientifically validated automatic claim verification and a publicly deployable multi-tenant service remain future work.
+EvidenceOS is a source-grounded academic research assistant: OpenAlex search, Crossref DOI checking, PDF passage retrieval and literature analysis, persistent research projects, and optional, consent-gated AI-assisted reviews. Every AI-assisted output is tied to exact quotations from the source PDF and is meant for human verification.
 
-## Development roadmap
+> [!WARNING]
+> This is an **early-stage MVP, not an approved production service**. Do not publish the web or API service to the internet, and do not process sensitive customer or patient-identifiable data. See [Security and operational limits](#security-and-operational-limits).
 
-| Phase | Scope | Current status |
+**Contents:** [Features](#features) · [Quick start](#quick-start) · [Security modes](#security-modes) · [Architecture](#architecture) · [Development](#development) · [Security and operational limits](#security-and-operational-limits) · [Roadmap](#roadmap) · [Documentation](#documentation)
+
+## Features
+
+Features marked **AI** send selected source quotations (never PDF binaries) to Groq, and only after explicit consent in the UI. Everything else runs locally against the API and its database.
+
+### Academic discovery
+
+| Feature | What it does | Details |
 | --- | --- | --- |
-| 1 | Foundation and academic search | Largely implemented; account lifecycle gaps remain |
-| 2 | Academic research intelligence | Usable MVP; bibliography export increment and scientific validation work in progress |
-| 3 | Legal research | Planned |
-| 4 | Advanced AI intelligence | Preliminary research-gap analysis; agents and knowledge graph planned |
-| 5 | Enterprise production hardening | Local security and operational foundations; production gates remain open |
+| Literature search | OpenAlex search, up to 25 results with author, year, DOI and source metadata | — |
+| DOI check | Compares Crossref metadata (including exact titles) and reports verified, mismatch or unverified states | [below](#doi-verification-means-metadata-only) |
+| Metadata matrix | Comparison table of search results (title, authors, year, DOI, source) with formula-safe CSV export. Metadata only: no study results or methods | [evidence-review](docs/evidence-review.md) |
+| Bibliography export | Browser-local RIS and BibTeX export of current results, de-duplicated; includes available journal, type, volume, issue and page metadata. Ordered source-reported author IDs and ORCID values are available in the search API. Records may be incomplete and are not verified citations | [bibliography-export](docs/bibliography-export.md) |
 
-See the [master roadmap](docs/roadmap.md) for deliverables, acceptance criteria and documentation.
+### PDF and literature analysis
 
-## Stack
+| Feature | What it does | AI | Details |
+| --- | --- | --- | --- |
+| PDF passage retrieval | Imports a selectable-text PDF (max 8 MiB, 30 pages) and finds page-grounded candidate excerpts by keyword overlap. No OCR, no stored PDFs | — | [pdf-document-intelligence](docs/pdf-document-intelligence.md) |
+| Evidence assessment | Rates 1–3 passages (pasted, or selected from a PDF) as preliminary *supports*, *contradicts* or *insufficient* for a claim. A judgment without a verbatim quote from the supplied text is downgraded to *insufficient* | AI | [evidence-review](docs/evidence-review.md) |
+| Literature extraction | Extracts research aim, design, participants, instruments, findings and limitations; every field needs an exact quote from a selected page. Compare up to five documents, export CSV | AI | [scientific-literature-intelligence](docs/scientific-literature-intelligence.md) |
+| Review matrix | Search and filter the extraction matrix, quote-status explanations, separate reviewer annotations, safe CSV export. Unverifiable model quotes are never shown as evidence | — | [literature-review-quality](docs/literature-review-quality.md) |
 
-Python 3.12 / FastAPI / SQLAlchemy / PostgreSQL / Alembic / uv, Next.js 16 / React 19 / TypeScript / Tailwind CSS 4, Docker Compose, GitHub Actions, Ruff, mypy, pytest, Node unit tests.
+### Research projects (PostgreSQL)
 
-## Start locally on Windows (Docker Desktop)
+| Feature | What it does | AI | Details |
+| --- | --- | --- | --- |
+| Research workspace | Persists server-generated literature analyses and append-only reviewer revisions per project. PDF binaries are not saved | — | [research-workspace](docs/research-workspace.md) |
+| Research library | Search the newest 100 saved analyses, tags and reading status; compare 2–10 PDFs by source-quoted fields. "Gaps" are manual verification candidates, not claims that evidence is missing | — | [research-library-gap-analysis](docs/research-library-gap-analysis.md) |
+| Semantic gap comparison *(preview)* | Compares populations, designs, scales and findings across 2–10 saved PDFs; every source reference is checked server-side; findings are tentative | AI | [semantic-research-gap-intelligence](docs/semantic-research-gap-intelligence.md) |
+| Methodology review *(preview)* | Seven methodology reporting dimensions for one saved record; unsupported facets are marked *not assessable*. Not quality scoring | AI | [research-methodology-intelligence](docs/research-methodology-intelligence.md) |
+| Quality and bias checklist *(preview)* | Seven-item source-coverage and possible-concern checklist with self-attested reviewer judgments stored as append-only revisions. **Not a validated risk-of-bias tool** | — | [research-quality-bias-intelligence](docs/research-quality-bias-intelligence.md) |
+| Project members | Owner-only membership management (editor, reviewer, viewer) with audited changes; owners cannot be promoted or demoted here | — | [owner-managed-project-memberships](docs/owner-managed-project-memberships.md) |
 
-From repository root:
+#### DOI verification means metadata only
+
+A `verified` DOI status means Crossref has matching bibliographic metadata, **not** that a paper's claims are valid. `not_found_in_crossref` does not rule out another DOI registration agency. Likewise, a matching quotation anywhere in EvidenceOS is not proof of a scientific claim.
+
+## Quick start
+
+Requires Docker with Compose. From the repository root:
+
+**Windows (PowerShell)**
 
 ```powershell
-Copy-Item .env.example .env # only if .env is not already present; preserves your existing OpenAlex key
-# Edit .env and set EVIDENCEOS_OPENALEX_API_KEY using https://openalex.org/settings/api
-docker compose up --build -d
-docker compose ps
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 ```
 
-- **Research UI:** http://localhost:3001
-- **FastAPI Swagger:** http://localhost:8001/docs
-- API liveness: http://localhost:8001/api/v1/health/live
+**macOS / Linux**
 
-Host ports may already be used by other projects. Change `EVIDENCEOS_WEB_HOST_PORT=3002` or `EVIDENCEOS_API_HOST_PORT=8002` in root `.env` if necessary, then run `docker compose up -d --force-recreate web api`. The API container always uses port 8000 internally and the web container port 3000. PostgreSQL is not exposed to the host; Docker services connect to `db:5432`.
+```bash
+cp -n .env.example .env
+```
 
-**IMPORTANT:** Do not overwrite your existing `.env` if it contains your working OpenAlex key. Never commit `.env`. Do not use `docker compose down -v` unless you intend to delete the database volume.
+Then set `EVIDENCEOS_OPENALEX_API_KEY` in `.env` (get a key at https://openalex.org/settings/api) and start the stack:
 
-## Web app
+```bash
+docker compose up --build -d
+```
 
-`apps/web/` is a Next.js App Router UI with the following academic discovery features:
+| Service | URL |
+| --- | --- |
+| Research UI | http://localhost:3001 |
+| API docs (Swagger) | http://localhost:8001/docs |
+| API liveness | http://localhost:8001/api/v1/health/live |
 
-1. OpenAlex academic search with up to 25 results, author/year/DOI/source metadata.
-2. Crossref DOI metadata validation, including exact title comparisons and unverified/mismatch states.
-3. Browser-local RIS and BibTeX export of current search results, with duplicate identifiers removed. Available OpenAlex journal, publication type, volume, issue and page metadata are included; source-reported author identities are available in the search API (not identity-verified); records may still be incomplete and are not verified citations. See [bibliography export](docs/bibliography-export.md).
-4. PDF passage review, literature extraction and project research workflows.
+- Database migrations run automatically on start. PostgreSQL is not exposed to the host, and all published ports bind to `127.0.0.1`.
+- If a port is taken, set `EVIDENCEOS_WEB_HOST_PORT` or `EVIDENCEOS_API_HOST_PORT` in `.env`, then run `docker compose up -d --force-recreate web api`. Inside Docker the API always listens on 8000 and the web app on 3000.
+- AI features need `EVIDENCEOS_GROQ_API_KEY`; without it they return 503 and everything else keeps working.
 
-The UI uses Next.js same-origin API routes to proxy to FastAPI, so browser code never sees API credentials or the private Docker API hostname. Set `BACKEND_API_URL` **server-side only** for local Next.js development (Docker sets it automatically to `http://api:8000`). See [`apps/web/README.md`](apps/web/README.md).
+> [!IMPORTANT]
+> Never commit `.env`, and do not overwrite an existing `.env` that holds your working keys. Do not run `docker compose down -v` unless you intend to delete the database volume.
 
-## Selected API endpoints
+## Security modes
+
+Set `EVIDENCEOS_SECURITY_MODE` in `.env`:
+
+| Mode | Who can use it | Authentication | Guide |
+| --- | --- | --- | --- |
+| `local` (default) | One operator on localhost | **None** | — |
+| `service_token` | One operator on localhost | HTTP Basic on the web UI; a service bearer token between web and API. Not user sign-in or per-user isolation | [security-foundation](docs/security-foundation.md) |
+| `oidc` | Multiple users | OIDC Authorization Code + PKCE sign-in, project-scoped RBAC (owner, editor, reviewer, viewer) and an access-decision audit log | [oidc-browser-pkce](docs/oidc-browser-pkce.md), [oidc-resource-server](docs/oidc-resource-server.md), [project-rbac-audit-foundation](docs/project-rbac-audit-foundation.md) |
+
+Configuration fails closed: `production` refuses `local` mode and requires distributed rate limiting, and `service_token` refuses to start without a token of at least 32 characters. Health probes stay unauthenticated in every mode.
+
+In `oidc` mode:
+- The API verifies RS256 JWT access tokens (issuer, audience, expiry) against a pinned HTTPS JWKS endpoint and uses the verified subject for project RBAC. Unauthorized project IDs return 404.
+- The Next.js server acts as a backend-for-frontend: the browser cookie carries only an encrypted session ID. Access and refresh tokens stay encrypted server-side in Redis and are refreshed there; sessions end after 30 minutes idle or 8 hours in total (configurable). Logout revokes the session centrally across replicas.
+- Authenticated API requests share Redis-backed per-user quotas, with a tighter quota for expensive AI and PDF operations ([rate limits](docs/api-distributed-rate-limits.md)).
+- Existing projects without an owner are **not** claimed by new users.
+
+For testing with real sign-ins, an isolated Keycloak stack ([isolated-local-oidc-staging](docs/isolated-local-oidc-staging.md)) and a guarded Playwright workflow ([oidc-real-provider-e2e](docs/oidc-real-provider-e2e.md)) are included. Regular PR CI does **not** run against a live identity provider.
+
+## Architecture
+
+```
+apps/
+  api/   FastAPI · Python 3.12 · SQLAlchemy · Alembic · uv
+  web/   Next.js 16 (App Router) · React 19 · TypeScript · Tailwind CSS 4
+docs/    feature, security and operations guides
+deploy/  example policies for backup, release and ingress (not deployable)
+scripts/ local checks, staging helpers and synthetic operational drills
+```
+
+- **API:** Clean Architecture, `domain ← application ← presentation`, with infrastructure adapters implementing domain ports and composition at the API edge. Layer boundaries are enforced by `tests/test_architecture.py`. See [architecture](docs/architecture/README.md) and the [API guide](docs/api/README.md).
+- **Web:** The browser only calls same-origin Next.js route handlers, which proxy to FastAPI. Browser code never sees API credentials or the internal API hostname. For local Next.js development set `BACKEND_API_URL` **server-side only** (Docker sets `http://api:8000`). See [`apps/web/README.md`](apps/web/README.md).
+
+### Selected API endpoints
 
 | Method | Route | Function |
-|---|---|---|
-| GET | `/api/v1/health/live` | API process liveness |
-| GET | `/api/v1/health/ready` | Database readiness |
-| POST | `/api/v1/projects` | Create project |
-| GET | `/api/v1/projects/{id}` | Read project |
+| --- | --- | --- |
+| GET | `/api/v1/health/live` | Process liveness (unauthenticated) |
+| GET | `/api/v1/health/ready` | Database readiness (unauthenticated) |
+| POST | `/api/v1/projects` | Create a project |
+| GET | `/api/v1/projects/{id}` | Read a project |
 | GET | `/api/v1/academic/works?query=...&limit=10` | OpenAlex metadata search |
 | POST | `/api/v1/academic/citations/verify` | Crossref DOI metadata comparison |
 
-A `verified` DOI status means Crossref has matching bibliographic metadata, **not** that a paper's claims are valid. `not_found_in_crossref` does not rule out another DOI registration agency.
+The full, current list is in Swagger at `/docs` (disabled when `EVIDENCEOS_APP_ENV=production`).
 
-## Quality and architecture
+## Development
 
-The backend uses Clean Architecture: `domain <- application <- presentation` with the infrastructure adapters implementing domain ports and dependency composition at the API edge. The web application has separate typed API contracts, validation, route handlers, components, and server-side outbound communication.
+Run the same checks as CI:
 
-GitHub Actions runs backend lint, strict typing, coverage, PostgreSQL and Redis integration, frontend TypeScript/tests/build, npm audit, container builds and synthetic operational checks. See [verified baseline](VERIFICATION.md), [architecture](docs/architecture/README.md) and [supply-chain gates](docs/supply-chain-hardening.md). Python dependencies are not yet locked.
+```bash
+sh scripts/check.sh         # API: uv sync --locked, ruff, ruff format, strict mypy, pytest (≥80% coverage)
+```
 
-## Operational and security limitations
+```bash
+cd apps/web && npm ci && npm run check   # web: TypeScript and unit tests
+```
 
-This software is an **early-stage MVP, not an approved production service**. The current implementation includes OIDC login, project-level RBAC, central session revocation, defensive browser headers and authenticated Redis API quotas. However, public HTTPS ingress, anonymous/login/connection-level abuse controls, production identity-provider operations, secrets management, centralized monitoring, representative managed backup/restore verification (synthetic drills exist), independent review and deployment approvals **remain incomplete**. **Do not publish the web or API service to the internet or process sensitive customer or patient-identifiable data.** Development ports bind to `127.0.0.1`. OpenAlex and Crossref are external services with their own terms. See [Production readiness](docs/production-readiness.md) for the explicit go/no-go gate.
+On Windows use `scripts/check.ps1` for the API checks.
 
-Web dependency versions are pinned by the committed `apps/web/package-lock.json`; CI and Docker use `npm ci` to install reproducibly.
+- **Reproducible installs:** Python dependencies are locked in `apps/api/uv.lock` and installed with `uv sync --locked`; web dependencies are locked in `apps/web/package-lock.json` and installed with `npm ci`.
+- **CI** (GitHub Actions) runs backend lint, strict typing and coverage, PostgreSQL and Redis integration, web TypeScript, tests and build, `npm audit`, container builds and synthetic operational checks. See the [verified baseline](VERIFICATION.md) and [supply-chain gates](docs/supply-chain-hardening.md).
+- **Migrations** are additive Alembic revisions in `apps/api/migrations`; Docker Compose applies them before the API starts.
 
-## Phase 2.1 — Local PDF passage retrieval
+## Security and operational limits
 
-EvidenceOS now imports a selectable-text PDF (8 MiB / 30-page maximum), retrieves
-page-grounded candidate excerpts with deterministic keyword overlap and lets
-researchers insert chosen excerpts into the existing AI assessment form.
-PDF upload does not invoke Groq. Only explicit assessment sends selected passages.
-No OCR, persistent PDF storage, or scientific claim-support guarantees.
-See docs/pdf-document-intelligence.md for boundaries and limitations.
+Implemented: OIDC sign-in, project-level RBAC with audit records, central session revocation, defensive browser headers (nonce CSP, HSTS), request-body limits and authenticated Redis API quotas.
 
-## Scientific Literature Intelligence
+**Not yet in place**, so do not deploy publicly:
+- public HTTPS ingress (only a [loopback reference](docs/https-ingress-reference.md) exists)
+- anonymous, login and connection-level abuse controls
+- production identity-provider operations and secrets management
+- centralized monitoring
+- representative managed backup and restore verification (only [synthetic drills](docs/backup-recovery-runbook.md) exist)
+- independent security review and deployment approval
 
-New: consent-based AI extraction of research aim, design, participants,
-instruments, findings and limitations from a PDF. Each included field must
-have an exact quote from a selected original page. Compare up to five
-documents and export CSV. Manual scientific verification is still required.
-Details: docs/scientific-literature-intelligence.md.
+Known boundary: logout revokes the browser session and its stored refresh token, but an independently stolen JWT access token remains valid at the API until it expires.
 
+OpenAlex, Crossref and Groq are external services with their own terms. The explicit go/no-go gate is in [production readiness](docs/production-readiness.md).
 
-## Scientific literature review-quality update
+## Roadmap
 
-The six-field extraction matrix now has search, field/status filters,
-page-grounded quote status explanations and separate reviewer annotations,
-with safe CSV export. Model quotes that cannot be verified are not displayed
-as evidence. See docs/literature-review-quality.md.
+| Phase | Scope | Status |
+| --- | --- | --- |
+| 1 | Foundation and academic search | Largely implemented; account lifecycle gaps remain |
+| 2 | Academic research intelligence | Usable MVP; bibliography export and scientific validation in progress |
+| 3 | Legal research | Planned |
+| 4 | Advanced AI intelligence | Preliminary research-gap analysis; agents and knowledge graph planned |
+| 5 | Enterprise production hardening | Local security and operational foundations; production gates open |
 
+Deliverables and acceptance criteria: [master roadmap](docs/roadmap.md).
 
-## Research Workspace & Literature Management
+## Documentation
 
-Academic projects can now persist server-generated literature analyses and
-append-only reviewer revisions in PostgreSQL. PDF binaries are not saved.
-Requires the additive 0002 Alembic migration (Docker Compose handles it).
-This milestone began as localhost-only. The current repository additionally provides optional OIDC authentication and project-scoped RBAC; see the later security sections and [production readiness](docs/production-readiness.md). The original workflow and privacy boundaries are documented in docs/research-workspace.md.
-
-
-## Research Library and Evidence Coverage Comparison
-
-Within a selected academic project, Research Library lets you search the
-newest 100 saved analysis snapshots, add persisted tags/reading statuses,
-and compare 2–10 distinct PDFs using source-quoted extracted fields.
-The "gap" output is a **manual verification candidate**, not a scientific
-claim that the literature lacks evidence. No extra AI call is made by the
-comparison. Migration 0003 adds metadata without altering existing records.
-See docs/research-library-gap-analysis.md for scope and privacy limits.
-
-
-## Semantic Research Gap Intelligence (preview)
-
-Optional consent-gated Groq comparison of populations, study designs, scales and findings from saved source quotations in **2–10 different PDFs**. Every source reference is checked on the backend and tentative findings are labeled for manual review. No claims of proven scientific novelty. No PDF binaries are sent. See `docs/semantic-research-gap-intelligence.md`.
-
-
-## Research Methodology Intelligence — source-limited preview
-
-Choose a saved academic literature record and, with separate consent, request a
-Groq-assisted review of seven methodology reporting dimensions. Model notes are
-linked only to preverified quotations and page locators; unsupported facets
-are marked **not assessable**. This is not scientific quality scoring or full-paper
-review. No new database migration is required. Details:
-`docs/research-methodology-intelligence.md`.
-
-
-## Research Quality & Bias Intelligence (human-review preview)
-
-A seven-item **source coverage + manual reporting and possible-concern**
-checklist for one saved academic analysis. Reviewer judgments are explicitly
-self-attested as checked against the original full PDF, stored as append-only
-PostgreSQL revisions by Alembic 0004, and shown separately from immutable
-AI evidence. This is **not a validated risk-of-bias tool or automatic quality
-score**. See `docs/research-quality-bias-intelligence.md`.
-
-## Security Foundation — protected local single-operator mode
-
-Optional `EVIDENCEOS_SECURITY_MODE=service_token` adds a Bearer credential gate
-to all research API endpoints and a separate HTTP Basic gate for the localhost
-web workspace. The web server forwards the internal token without exposing it
-to the browser. Production configuration fails closed if the service token is
-missing or too short; health probes remain unauthenticated.
-
-**This is not user authentication, project-level authorization, RBAC, or
-tamper-evident auditing.** The default local mode remains unprotected.
-Do not deploy this single-operator proof of concept to the public internet.
-
-Configuration, migration-safe instructions, validation, and remaining security
-work: [Security Foundation](docs/security-foundation.md).
-
-## Project RBAC and access-decision audit foundation
-
-An additive Alembic **0005** migration defines project membership roles
-(owner/editor/reviewer/viewer), project-aware authorization policies, scoped
-project listings and pseudonymous access-decision records. In future OIDC
-mode, legacy projects will **not** be implicitly claimed by a new user.
-Current local and service-token modes remain **single operator** and are
-not equivalent to end-user sign-in or per-user isolation.
-
-That RBAC foundation was subsequently extended with OIDC, browser sessions and real-provider local E2E testing. These controls are **not** a full production multi-user security approval. Review the scope, role policy and migration safety notes in [docs/project-rbac-audit-foundation.md](docs/project-rbac-audit-foundation.md).
-
-## OIDC resource-server verification
-
-Optional `EVIDENCEOS_SECURITY_MODE=oidc` validates RS256 JWT access tokens
-from a configured HTTPS issuer/JWKS endpoint, checks audience and expiry,
-and uses the verified subject for project-scoped RBAC. The Next.js browser
-login is implemented separately through Authorization Code + PKCE and a
-centrally revocable Redis-backed session; it requires complete configuration.
-Never expose this prototype to public multi-user production traffic before
-real-provider validation and a dedicated security review.
-See [OIDC resource-server guide](docs/oidc-resource-server.md).
-
-## OIDC browser login (Next.js BFF)
-
-In `EVIDENCEOS_SECURITY_MODE=oidc`, the Next.js UI now implements a confidential
-OAuth2 Authorization Code + PKCE sign-in flow with a maintained OIDC client,
-a five-minute login transaction, and a short-lived, encrypted HttpOnly session.
-The BFF never exposes access tokens to browser JavaScript and forwards user
-bearer tokens only to the independently verifying FastAPI service. A POST-only
-same-origin sign-out action clears local session cookies.
-
-Configure a trusted identity provider, API audience, web client and exact
-redirect origin before enabling this mode. See the
-[OIDC browser setup and security limitations](docs/oidc-browser-pkce.md).
-This is **not yet a fully certified public multi-user deployment**. The
-browser session now uses a Redis-backed, centrally checked session allowlist;
-logout invalidates copied browser cookies, but **does not revoke an independently
-stolen JWT bearer token** at the API. Real identity-provider E2E tests and
-operational security hardening remain necessary.
-
-## Project member administration
-
-The API and browser workspace include **owner-only project membership
-management**: verified OIDC identity keys, bounded membership listing,
-assigning editor/reviewer/viewer and revoking project access. Direct promotion
-or demotion of project owners is explicitly blocked. Access is denied with 404
-for users who do not own the target project, and mutations are audited.
-
-See [owner-managed project memberships](docs/owner-managed-project-memberships.md)
-for setup, permissions, identity verification and security limitations.
-
-## Real OIDC provider E2E gate
-
-The repository includes a guarded Playwright integration scenario that signs
-in two genuine staging IdP accounts and tests PKCE login, JWT identity,
-project RBAC grants and revocation, CSRF rejection, logout, and encrypted-cookie
-replay denial. Regular PR CI exercises deterministic signed JWT and browser
-boundary regressions and validates the Playwright scenario syntax, but
-**does not run against a live identity provider**.
-
-Run the protected `OIDC browser E2E (disposable staging)` GitHub Actions
-workflow only after configuring an isolated HTTPS staging deployment and two
-dedicated test identities. It creates a disposable project.
-See [real provider E2E setup](docs/oidc-real-provider-e2e.md).
-
-## Isolated local multi-user OIDC test environment
-
-A second, explicitly selected Docker Compose stack provides a **disposable**
-Keycloak OIDC issuer, separate PostgreSQL and Redis, and dedicated API/web
-ports for testing two real signed-in users on one machine. It leaves the
-original `compose.yaml`, `.env`, primary data and localhost port 3001
-unchanged. A Python bootstrap script generates ignored, random credentials
-and development TLS files; actual certificate trust setup requires explicit
-user action. The browser E2E suite runs only after manual staging launch.
-
-See [isolated local OIDC staging](docs/isolated-local-oidc-staging.md).
-This is for local testing only and is not a public production deployment.
+- **Features:** [PDF intelligence](docs/pdf-document-intelligence.md) · [evidence review](docs/evidence-review.md) · [literature intelligence](docs/scientific-literature-intelligence.md) · [review quality](docs/literature-review-quality.md) · [workspace](docs/research-workspace.md) · [library and gaps](docs/research-library-gap-analysis.md) · [semantic gaps](docs/semantic-research-gap-intelligence.md) · [methodology](docs/research-methodology-intelligence.md) · [quality and bias](docs/research-quality-bias-intelligence.md) · [bibliography export](docs/bibliography-export.md)
+- **Identity and access:** [security modes](docs/security-foundation.md) · [OIDC browser login](docs/oidc-browser-pkce.md) · [OIDC resource server](docs/oidc-resource-server.md) · [RBAC and audit](docs/project-rbac-audit-foundation.md) · [project members](docs/owner-managed-project-memberships.md) · [local OIDC staging](docs/isolated-local-oidc-staging.md) · [real-provider E2E](docs/oidc-real-provider-e2e.md) · [rate-limit acceptance](docs/oidc-rate-limit-acceptance.md)
+- **API hardening:** [rate limits](docs/api-distributed-rate-limits.md) · [request body guard](docs/api-request-body-guard.md) · [observability](docs/api-observability-foundation.md) · [browser security headers](docs/browser-security-headers.md) · [HTTPS ingress reference](docs/https-ingress-reference.md)
+- **Operations (design and synthetic checks only):** [production readiness](docs/production-readiness.md) · [supply chain](docs/supply-chain-hardening.md) · [release candidate integrity](docs/release-candidate-integrity.md) · [backup architecture](docs/backup-architecture-proposal.md) · [recovery runbook](docs/backup-recovery-runbook.md) · [recovery drill](docs/disposable-postgres-recovery-drill.md) · [provider decision](docs/production-provider-decision.md)
+- **Design records:** [architecture](docs/architecture/README.md) · [ADR 0001: modular monolith](docs/adr/0001-modular-monolith.md) · [verification baseline](VERIFICATION.md)

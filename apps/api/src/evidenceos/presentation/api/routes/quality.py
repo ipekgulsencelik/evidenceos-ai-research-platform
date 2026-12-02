@@ -11,7 +11,9 @@ from evidenceos.application.use_cases.quality import (
     SaveQualityReview,
     SaveQualityReviewCommand,
 )
+from evidenceos.domain.entities.access import ProjectAction
 from evidenceos.domain.ports.repositories import UnitOfWorkFactory
+from evidenceos.presentation.api.access import project_permission
 from evidenceos.presentation.api.dependencies import get_uow_factory
 from evidenceos.presentation.api.quality_schemas import (
     QualityChecklistResponse,
@@ -25,7 +27,11 @@ router = APIRouter(
 )
 
 
-@router.get("/quality-checklist", response_model=QualityChecklistResponse)
+@router.get(
+    "/quality-checklist",
+    response_model=QualityChecklistResponse,
+    dependencies=[project_permission(ProjectAction.READ)],
+)
 async def quality_checklist(
     project_id: UUID,
     entry_id: UUID,
@@ -39,6 +45,7 @@ async def quality_checklist(
     "/quality-reviews",
     status_code=status.HTTP_201_CREATED,
     response_model=QualityReviewResponse,
+    dependencies=[project_permission(ProjectAction.REVIEW)],
 )
 async def save_quality_review(
     project_id: UUID,
@@ -60,7 +67,11 @@ async def save_quality_review(
     return QualityReviewResponse.from_entity(result)
 
 
-@router.get("/quality-reviews", response_model=list[QualityReviewResponse])
+@router.get(
+    "/quality-reviews",
+    response_model=list[QualityReviewResponse],
+    dependencies=[project_permission(ProjectAction.READ)],
+)
 async def quality_review_history(
     project_id: UUID,
     entry_id: UUID,

@@ -1,17 +1,19 @@
 """Rate-limit configuration and authenticated FastAPI boundary regression."""
 
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import pytest
+from fastapi import Request
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
 from evidenceos.domain.entities.project import ResearchProject
 from evidenceos.domain.ports.rate_limits import RateLimitDecision
 from evidenceos.infrastructure.config import Settings
+from evidenceos.presentation.api.access import iter_api_routes
 from evidenceos.presentation.api.app import create_app
 from evidenceos.presentation.api.dependencies import get_uow_factory
-from evidenceos.presentation.api.rate_limits import is_high_cost_request
+from evidenceos.presentation.api.rate_limits import is_high_cost_request, is_high_cost_route
 from tests.fakes import FakeUnitOfWork
 
 DATABASE = "postgresql+asyncpg://u:p@localhost:5432/test"
@@ -93,20 +95,50 @@ def test_storage_unavailable_fails_closed_without_leaking_internal_details() -> 
     assert TOKEN not in str(response.json())
 
 
+# Reviewed contract: routes that call an AI provider or parse a PDF. Changing
+# this set requires adding or removing high_cost() on the route deliberately.
+EXPECTED_HIGH_COST = {
+    ("POST", "/evidence/assess"),
+    ("POST", "/documents/retrieve-passages"),
+    ("POST", "/literature/analyze-pdf"),
+    ("POST", "/projects/{project_id}/literature/analyze-pdf"),
+    ("POST", "/projects/{project_id}/semantic-gaps"),
+    ("POST", "/projects/{project_id}/literature/{entry_id}/methodology-review"),
+}
+
+
+def test_high_cost_routes_are_declared_explicitly() -> None:
+    app = create_app(Settings(database_url=DATABASE, app_env="test"))
+    declared = {
+        (method, route.path)
+        for route in iter_api_routes(app.routes)
+        if is_high_cost_route(route)
+        for method in route.methods or ()
+    }
+    assert declared == EXPECTED_HIGH_COST
+
+
 @pytest.mark.parametrize(
-    "method,path,expensive",
+    "path,expensive",
     [
-        ("POST", "/api/v1/evidence/assess", True),
-        ("POST", "/api/v1/documents/retrieve-passages", True),
-        ("POST", "/api/v1/projects/123/literature/analyze-pdf", True),
-        ("POST", "/api/v1/projects/123/semantic-gaps", True),
-        ("PUT", "/api/v1/projects/123/methodology-review", True),
-        ("GET", "/api/v1/projects/123/semantic-gaps", False),
-        ("POST", "/api/v1/projects", False),
+        ("/api/v1/evidence/assess", True),
+        (f"/api/v1/projects/{uuid4()}/semantic-gaps", True),
+        # Same "-gaps" shape, no AI call: general quota only.
+        (f"/api/v1/projects/{uuid4()}/research-gaps", False),
+        ("/api/v1/academic/citations/verify", False),
     ],
 )
-def test_expensive_policy(method: str, path: str, expensive: bool) -> None:
-    assert is_high_cost_request(method, path) is expensive
+def test_limiter_receives_route_declared_cost(path: str, expensive: bool) -> None:
+    limiter = StubLimiter(allowed=False)
+    client = client_with_limiter(limiter)
+    response = client.post(path, json={}, headers={"Authorization": "Bearer " + TOKEN})
+    assert response.status_code == 429
+    assert [call[3] for call in limiter.calls] == [expensive]
+
+
+def test_unresolved_route_is_charged_the_stricter_quota() -> None:
+    request = Request({"type": "http", "method": "POST", "path": "/x", "headers": []})
+    assert is_high_cost_request(request) is True
 
 
 def test_production_requires_shared_limiter_and_tls() -> None:

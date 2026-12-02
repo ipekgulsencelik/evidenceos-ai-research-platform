@@ -1,6 +1,17 @@
 # EvidenceOS verification record
 
-## Verified baseline — 2026-12-01
+## Verified main baseline — 2026-12-02
+
+Source commit: `39568110e9b6c15db11e8241ba0ec1140e9e50f0`.
+[CI run 46847956520](https://github.com/ipekgulsencelik/evidenceos-ai-research-platform/actions/runs/46847956520) passed all four jobs (quality, postgres-integration, web, docker).
+
+- Backend: 230 passed, 7 skipped, 2 warnings; branch-inclusive coverage 92.38% (minimum 80%).
+- Separate Redis integration: 1 passed. PostgreSQL integration: 6 passed; migrations through 0005 succeeded.
+- Frontend: 97 unit tests passed and 2 separate integration tests passed; build succeeded. npm audit reported zero vulnerabilities for this run.
+- Python installs are locked, CI and Docker use matching uv versions; immutable action and image pins are implemented with the documented Keycloak exception.
+- These checks do not verify the new token-refresh behavior against a real Keycloak instance or certify production readiness.
+
+## Historical verified baseline — 2026-12-01
 
 Source commit: `6b558de45c18983eba4b8fbed20661930d5b3648`.
 [CI run 46714931706](https://github.com/ipekgulsencelik/evidenceos-ai-research-platform/actions/runs/46714931706) completed successfully.
@@ -16,7 +27,7 @@ These results apply to the recorded commit, not automatically to later revisions
 
 ## Remaining verification boundaries
 
-Python dependency resolution is not locked: no committed API uv.lock exists at this baseline. The frontend uses npm ci and a committed package-lock.json. Image metadata validation is not image provenance, SBOM attestation or a vulnerability scan.
+Python dependency resolution is locked at the December 2 baseline; it was not locked on December 1. The frontend uses npm ci and a committed package-lock.json. Image metadata validation is not image provenance, SBOM attestation or a vulnerability scan.
 
 Local and synthetic test evidence is not public deployment approval. See [production readiness](docs/production-readiness.md) for current gates and [supply-chain hardening](docs/supply-chain-hardening.md) for the next acceptance criteria.
 

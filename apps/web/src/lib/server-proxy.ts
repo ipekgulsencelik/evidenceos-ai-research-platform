@@ -12,7 +12,9 @@ import { cookies } from "next/headers";
 
 import { browserOidcSettings } from "./oidc-client";
 import { SESSION_COOKIE, readSession } from "./oidc-session";
+import { refreshAccessToken } from "./oidc-client";
 import { getSessionRegistry } from "./session-registry";
+import { SessionExpired, activeAccessToken } from "./session-tokens";
 import { securityEnabled } from "./security";
 
 type BackendPayload =
@@ -50,19 +52,41 @@ function verifiedRetryAfter(status: number, value: string | null): number | unde
   return seconds >= 1 && seconds <= 86400 ? seconds : undefined;
 }
 
+/** Upstream time budgets. Each call site picks one explicitly; nothing is
+ * inferred from the URL. `aiAnalysis` covers routes that wait on an AI
+ * provider (Groq) and can legitimately take over a minute.
+ */
+export const BACKEND_TIMEOUT_MS = {
+  standard: 30000,
+  aiAnalysis: 90000,
+} as const;
+
+export type BackendTimeout = keyof typeof BACKEND_TIMEOUT_MS;
+
+export interface BackendCallOptions {
+  /** Defaults to `standard`. */
+  timeout?: BackendTimeout;
+}
+
 function endpoint(path: string): URL {
   // Only literal paths from our route handlers are passed here. Never user-provided URLs.
   return new URL(path, process.env.BACKEND_API_URL || "http://127.0.0.1:8001");
 }
 
-export async function callBackend(path: string, init?: RequestInit): Promise<GatewayResult> {
+export async function callBackend(
+  path: string,
+  init?: RequestInit,
+  options: BackendCallOptions = {},
+): Promise<GatewayResult> {
+  const timeoutMs = BACKEND_TIMEOUT_MS[options.timeout ?? "standard"];
   const oidc = process.env.EVIDENCEOS_SECURITY_MODE === "oidc";
   const protectedMode = securityEnabled(
     process.env.EVIDENCEOS_APP_ENV, process.env.EVIDENCEOS_SECURITY_MODE,
   );
   let token: string | undefined;
   if (oidc) {
-    if (!browserOidcSettings()) {
+    const settings = browserOidcSettings();
+    if (!settings) {
       return { status: 503, body: { detail: "Browser OIDC sign-in is not configured." } };
     }
     const cookieStore = await cookies();
@@ -71,12 +95,17 @@ export async function callBackend(path: string, init?: RequestInit): Promise<Gat
       return { status: 401, body: { detail: "Authentication required." } };
     }
     try {
-      const valid = await (await getSessionRegistry()).isActive(session.sid);
-      if (!valid) return { status: 401, body: { detail: "Authentication required." } };
-    } catch {
+      token = await activeAccessToken(session.sid, {
+        registry: await getSessionRegistry(),
+        refresh: (refreshToken) => refreshAccessToken(settings, refreshToken),
+        idleSeconds: settings.lifetimes.idleSeconds,
+      });
+    } catch (cause) {
+      if (cause instanceof SessionExpired) {
+        return { status: 401, body: { detail: "Authentication required." } };
+      }
       return { status: 503, body: { detail: "Session verification temporarily unavailable." } };
     }
-    token = session.accessToken;
   } else {
     token = process.env.EVIDENCEOS_API_SERVICE_TOKEN;
     if (protectedMode && (!token || token.length < 32)) {
@@ -92,10 +121,7 @@ export async function callBackend(path: string, init?: RequestInit): Promise<Gat
       },
       cache: "no-store",
       redirect: "manual",
-      signal: AbortSignal.timeout(path === "/api/v1/evidence/assess" ||
-        path.endsWith("/literature/analyze-pdf") ||
-        path.endsWith("/semantic-gaps") ||
-        path.endsWith("/methodology-review") ? 90000 : 30000),
+      signal: AbortSignal.timeout(timeoutMs),
     });
     // HTTP 204 intentionally has no response body. Preserve it for DELETE
     // instead of classifying the valid empty response as an upstream failure.

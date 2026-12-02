@@ -3,10 +3,9 @@ import * as oidc from "openid-client";
 import { NextRequest, NextResponse } from "next/server";
 
 import { browserOidcSettings, discoverProvider } from "@/lib/oidc-client";
-import { createSessionId, getSessionRegistry } from "@/lib/session-registry";
+import { createSessionId, getSessionRegistry, sessionTtl } from "@/lib/session-registry";
 import {
-  FLOW_COOKIE, SESSION_COOKIE, SESSION_MAX_SECONDS, cookieOptions, readFlow, readSession,
-  sealCookie,
+  FLOW_COOKIE, SESSION_COOKIE, cookieOptions, readFlow, readSession, sealCookie,
 } from "@/lib/oidc-session";
 
 export const runtime = "nodejs";
@@ -71,20 +70,34 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     });
     if (check.status !== 200) return unsuccessful(settings.origin, settings.secureCookies, hasSession);
 
-    const lifetime = Math.min(SESSION_MAX_SECONDS, Math.floor(tokens.expires_in) - 30);
+    const refreshToken = typeof tokens.refresh_token === "string" &&
+      tokens.refresh_token.length >= 1 && tokens.refresh_token.length <= 8192
+      ? tokens.refresh_token : undefined;
+    const now = Math.floor(Date.now() / 1000);
+    const accessLifetime = Math.floor(tokens.expires_in);
+    // With a refresh token the session lasts until the absolute limit (subject
+    // to the idle timeout); without one it ends shortly before the access token.
+    const lifetime = refreshToken
+      ? settings.lifetimes.absoluteSeconds
+      : Math.min(settings.lifetimes.absoluteSeconds, accessLifetime - 30);
     if (lifetime < 30) return unsuccessful(settings.origin, settings.secureCookies, hasSession);
-    // No cookie is issued until a central, expiring allowlist record exists.
+    const record = {
+      accessToken: tokens.access_token,
+      accessExpiresAt: now + accessLifetime,
+      refreshToken,
+      expiresAt: now + lifetime,
+    };
+    // No cookie is issued until a central, expiring server-side record exists.
+    // Tokens stay in that encrypted record; the cookie carries only the ID.
     const sid = createSessionId();
-    await (await getSessionRegistry()).register(sid, lifetime);
+    await (await getSessionRegistry()).register(
+      sid, record, sessionTtl(record, settings.lifetimes.idleSeconds, now),
+    );
     const response = NextResponse.redirect(new URL("/", settings.origin), { status: 303 });
     response.headers.set("Cache-Control", "no-store");
     response.cookies.set(
       SESSION_COOKIE,
-      sealCookie(SESSION_COOKIE, {
-        sid,
-        accessToken: tokens.access_token,
-        expiresAt: Math.floor(Date.now() / 1000) + lifetime,
-      }),
+      sealCookie(SESSION_COOKIE, { sid, expiresAt: record.expiresAt }),
       cookieOptions(settings.secureCookies, lifetime),
     );
     response.cookies.set(FLOW_COOKIE, "", {

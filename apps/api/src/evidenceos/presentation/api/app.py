@@ -32,9 +32,10 @@ from evidenceos.infrastructure.providers.groq_evidence import (
     EvidenceProviderFailure,
     EvidenceProviderUnavailable,
 )
+from evidenceos.infrastructure.providers.isolated_pdf import IsolatedPdfExtractor, PdfParserBusy
 from evidenceos.infrastructure.providers.pypdf_document import InvalidPdfDocument, PdfTooLarge
 from evidenceos.infrastructure.redis_rate_limits import RedisApiRateLimiter
-from evidenceos.presentation.api.access import require_project_access
+from evidenceos.presentation.api.access import assert_project_routes_authorized
 from evidenceos.presentation.api.body_guard import RequestBodyGuard
 from evidenceos.presentation.api.observability import observe_completion, route_group
 from evidenceos.presentation.api.rate_limits import enforce_research_rate_limit
@@ -51,6 +52,10 @@ from evidenceos.presentation.api.routes.projects import router as projects_route
 from evidenceos.presentation.api.routes.quality import router as quality_router
 from evidenceos.presentation.api.routes.semantic import router as semantic_router
 from evidenceos.presentation.api.routes.workspace import router as workspace_router
+
+# Must equal the set of HTTP methods the API routes use (pinned by a test),
+# so a browser client on an allowed origin can call every endpoint.
+CORS_ALLOWED_METHODS = ("GET", "POST", "PUT", "DELETE")
 
 
 class RequestIdMiddleware(BaseHTTPMiddleware):
@@ -108,6 +113,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         redoc_url=None,
     )
     app.state.settings = config
+    # One shared extractor, so the concurrency cap applies across all requests.
+    app.state.pdf_extractor = IsolatedPdfExtractor(
+        timeout_seconds=config.pdf_parse_timeout_seconds,
+        max_concurrency=config.pdf_parse_max_concurrency,
+        memory_mb=config.pdf_parse_memory_mb,
+    )
     if config.rate_limit_enabled:
         app.state.rate_limiter = RedisApiRateLimiter(
             config.rate_limit_redis_url or "", config.rate_limit_redis_password or ""
@@ -121,7 +132,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             CORSMiddleware,
             allow_origins=config.cors_origins,
             allow_credentials=False,
-            allow_methods=["GET", "POST", "PUT"],
+            allow_methods=list(CORS_ALLOWED_METHODS),
             allow_headers=["Content-Type", "Authorization"],
         )
 
@@ -186,18 +197,28 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def handle_large_pdf(request: Request, exc: PdfTooLarge) -> JSONResponse:
         return JSONResponse(status_code=413, content={"detail": str(exc)})
 
+    @app.exception_handler(PdfParserBusy)
+    async def handle_pdf_busy(request: Request, exc: PdfParserBusy) -> JSONResponse:
+        return JSONResponse(
+            status_code=503,
+            content={"detail": str(exc)},
+            headers={"Retry-After": "5", "Cache-Control": "no-store"},
+        )
+
     @app.exception_handler(InvalidPdfDocument)
     @app.exception_handler(InvalidDocumentClaim)
     async def handle_document_input(request: Request, exc: ValueError) -> JSONResponse:
         return JSONResponse(status_code=422, content={"detail": str(exc)})
 
-    # Keep identity verification on all research routes, but do not construct
-    # a database UoW for stateless routes with no project identifier.
+    # Identity verification and quotas apply to every research route. Routes
+    # with a {project_id} additionally declare their own project_permission(...);
+    # assert_project_routes_authorized below refuses to start without it.
     authenticated = [Depends(enforce_research_rate_limit)]
-    project_scoped = [Depends(enforce_research_rate_limit), Depends(require_project_access)]
-    for router in (literature_router, document_router, evidence_router, academic_router):
-        app.include_router(router, prefix="/api/v1", dependencies=authenticated)
     for router in (
+        literature_router,
+        document_router,
+        evidence_router,
+        academic_router,
         projects_router,
         workspace_router,
         library_router,
@@ -206,10 +227,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         quality_router,
         access_router,
     ):
-        app.include_router(router, prefix="/api/v1", dependencies=project_scoped)
+        app.include_router(router, prefix="/api/v1", dependencies=authenticated)
     app.include_router(identity_router, prefix="/api/v1", dependencies=authenticated)
     # Health probes are deliberately public for container orchestration.
     app.include_router(health_router, prefix="/api/v1")
+    assert_project_routes_authorized(app.routes)
     return app
 
 

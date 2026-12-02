@@ -1,7 +1,7 @@
 name: evidenceos
 services:
   db:
-    image: postgres:16-alpine
+    image: postgres:16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
     restart: unless-stopped
     environment:
       POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in .env}
@@ -16,7 +16,7 @@ services:
       timeout: 5s
       retries: 12
   redis:
-    image: redis:7-alpine
+    image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
     restart: unless-stopped
     # OIDC sessions live solely on the private network; no published port.
     environment:
@@ -91,6 +91,10 @@ services:
       EVIDENCEOS_WEB_SESSION_KEY: ${EVIDENCEOS_WEB_SESSION_KEY:-}
       EVIDENCEOS_SESSION_REDIS_URL: ${EVIDENCEOS_SESSION_REDIS_URL:-redis://redis:6379}
       EVIDENCEOS_SESSION_REDIS_PASSWORD: ${EVIDENCEOS_SESSION_REDIS_PASSWORD:-}
+      EVIDENCEOS_WEB_SESSION_IDLE_SECONDS: ${EVIDENCEOS_WEB_SESSION_IDLE_SECONDS:-}
+      EVIDENCEOS_WEB_SESSION_ABSOLUTE_SECONDS: ${EVIDENCEOS_WEB_SESSION_ABSOLUTE_SECONDS:-}
+      EVIDENCEOS_OIDC_WEB_OFFLINE_ACCESS: ${EVIDENCEOS_OIDC_WEB_OFFLINE_ACCESS:-}
+      EVIDENCEOS_OIDC_WEB_OFFLINE_ACCESS_PROMPT_CONSENT: ${EVIDENCEOS_OIDC_WEB_OFFLINE_ACCESS_PROMPT_CONSENT:-}
       EVIDENCEOS_WEB_ORIGIN: ${EVIDENCEOS_WEB_ORIGIN:-http://127.0.0.1:3001}
     ports:
       - "127.0.0.1:${EVIDENCEOS_WEB_HOST_PORT:-3001}:3000"
