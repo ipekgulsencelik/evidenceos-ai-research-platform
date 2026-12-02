@@ -72,16 +72,42 @@ a POST-only **Sign out** action. Local and service-token modes remain intact.
   session, the BFF asks FastAPI to verify the **access token**, issuer,
   signature, expiry and API-specific audience. FastAPI continues verifying
   the token and project membership on every proxied request.
-- Access tokens are stored only in an **AES-256-GCM encrypted HttpOnly**
-  cookie. The key is kept on the Next.js server. No access or refresh token
-  is returned to browser JavaScript or displayed in page HTML.
-- Every cookie includes a cryptographically random, 256-bit session ID.
-  Redis stores only a SHA-256 fingerprint of that ID, with a TTL never longer
-  than the cookie. Every workspace request and backend API call checks the
-  centralized record; logout atomically deletes it. Redis outages deny access,
-  not bypass revocation.
-- Session duration is capped to 10 minutes and shortened to the IdP token
-  lifetime. There is **no silent refresh** and no refresh token storage.
+- The browser cookie (**AES-256-GCM encrypted, HttpOnly**) carries only a
+  cryptographically random, 256-bit session ID and the absolute expiry. It
+  contains **no access or refresh token**.
+- Tokens are kept server-side in a Redis session record, itself sealed with
+  AES-256-GCM under the Next.js server key (separate purpose/AAD from the
+  cookie). The Redis key is a SHA-256 fingerprint of the session ID. No access
+  or refresh token is returned to browser JavaScript or displayed in page HTML.
+- Every workspace request and backend API call checks the centralized record;
+  logout atomically deletes it, which also discards the refresh token. Redis
+  outages deny access, not bypass revocation.
+
+### Session lifetime and token refresh
+
+- **Idle timeout** (`EVIDENCEOS_WEB_SESSION_IDLE_SECONDS`, default 1800,
+  300–86400): every authenticated request slides the Redis TTL; a session
+  with no requests for this long ends.
+- **Absolute limit** (`EVIDENCEOS_WEB_SESSION_ABSOLUTE_SECONDS`, default 28800
+  = 8 h, at least the idle timeout, max 604800): the session ends this long
+  after sign-in regardless of activity. Refresh never extends it.
+- When the stored access token is within 60 seconds of expiry, the BFF
+  redeems the refresh token at the pinned provider (server-to-server, client
+  secret authenticated). A Redis lock (15 s) ensures **one replica** redeems a
+  given refresh token; concurrent requests wait for and reuse the result, so
+  providers with refresh-token rotation and reuse detection are supported.
+  Rotated refresh tokens replace the stored one.
+- `invalid_grant` (refresh token revoked, expired or reused at the IdP) ends
+  the session centrally (401, sign in again). If the IdP is unreachable, a
+  still-valid access token keeps being used; once it expires, API calls
+  return 503 until the IdP is back. An outage is never treated as a logout
+  and never extends any lifetime.
+- Refreshed tokens are written with Redis `SET XX`, so a logout that happens
+  while a refresh is in flight is never undone.
+- If the provider issues **no refresh token** to the web client, the session
+  ends 30 seconds before the access token expires, as before. Some providers
+  only issue refresh tokens for the `offline_access` scope; this release
+  requests only `openid`.
 - OIDC mode redirects unauthenticated HTML requests to login, returns 401
   for API requests, and rejects cross-origin state-changing API requests.
   Logout requires a same-origin POST with a non-safelisted header; exact `Origin` is checked when present, and missing `Origin` requires `Sec-Fetch-Site: same-origin`.
@@ -99,7 +125,9 @@ valid until its expiry or provider-side revocation. Also, already-in-flight
 API requests may finish after logout. The app now requests RP-Initiated Logout when supported by the
 configured provider. If discovery is unavailable, the local session remains
 revoked while the user receives an explicit warning; IdP logout is not claimed.
-A Keycloak confirmation screen may require user action. For higher assurance, add token revocation/introspection as
+A Keycloak confirmation screen may require user action. Logout deletes the server-side refresh token but does not call the
+provider's token revocation endpoint; RP-Initiated Logout ends the IdP
+session where supported. For higher assurance, add token revocation/introspection as
 supported by the provider, device/session inventory, anomaly detection,
 IdP-specific token lifecycle policy, replay protection for OAuth transaction
 cookies, and automated real-provider integration tests. Deploy only with

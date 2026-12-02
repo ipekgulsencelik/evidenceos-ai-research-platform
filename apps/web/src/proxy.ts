@@ -32,7 +32,11 @@ async function routeRequest(request: NextRequest, nonce: string): Promise<NextRe
     let authorized = false;
     if (session) {
       try {
-        authorized = await (await getSessionRegistry()).isActive(session.sid);
+        // Each authenticated request slides the idle timeout (bounded by the
+        // absolute session expiry stored server-side).
+        authorized = await (await getSessionRegistry()).touch(
+          session.sid, settings.lifetimes.idleSeconds,
+        );
       } catch {
         return new NextResponse("Session verification temporarily unavailable.", {
           status: 503, headers: { "Cache-Control": "no-store", "Retry-After": "5" },

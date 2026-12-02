@@ -1,50 +1,113 @@
-/** Centralized OIDC session allowlist, backed by Redis with bounded TTL.
+/** Centralized OIDC server-side session store, backed by Redis with bounded TTL.
  *
  * The encrypted HttpOnly browser cookie carries a random session identifier.
- * Authorization also requires a live server-side record; logout revokes it
- * atomically across Next.js replicas. Missing Redis never grants access.
+ * The Redis record (AES-256-GCM sealed) holds the access token, the optional
+ * refresh token and the session expiry. Authorization requires a live record;
+ * logout deletes it atomically across Next.js replicas, which also discards
+ * the refresh token. Missing Redis never grants access.
  */
 import { createHash, randomBytes } from "node:crypto";
 import { createClient } from "redis";
 
-import { SESSION_MAX_SECONDS } from "./oidc-session";
+import {
+  SESSION_MAX_SECONDS, type SessionRecord, openSessionRecord, sealSessionRecord,
+} from "./oidc-session";
 
-type SessionRedisCommands = Pick<ReturnType<typeof createClient>, "set" | "exists" | "del">;
+type SessionRedisCommands = Pick<ReturnType<typeof createClient>, "set" | "get" | "del" | "expire">;
 
 const SESSION_ID_PATTERN = /^[A-Za-z0-9_-]{43}$/;
-const SESSION_NAMESPACE = "evidenceos:session:v1:";
+const SESSION_NAMESPACE = "evidenceos:session:v2:";
+const LOCK_NAMESPACE = "evidenceos:session-refresh-lock:v1:";
+/** Longer than the refresh HTTP timeout, so a lock never outlives its holder silently. */
+export const REFRESH_LOCK_MILLISECONDS = 15000;
 
 export function createSessionId(): string {
   return randomBytes(32).toString("base64url");
 }
 
-export function sessionRegistryKey(sessionId: string): string {
+function fingerprint(sessionId: string): string {
   if (!SESSION_ID_PATTERN.test(sessionId)) throw new Error("Invalid session ID");
   // Never persist or log the session bearer identifier as a Redis key.
-  return SESSION_NAMESPACE + createHash("sha256").update(sessionId).digest("hex");
+  return createHash("sha256").update(sessionId).digest("hex");
+}
+
+export function sessionRegistryKey(sessionId: string): string {
+  return SESSION_NAMESPACE + fingerprint(sessionId);
+}
+
+export function sessionRefreshLockKey(sessionId: string): string {
+  return LOCK_NAMESPACE + fingerprint(sessionId);
+}
+
+function validTtl(ttlSeconds: number): void {
+  if (!Number.isInteger(ttlSeconds) || ttlSeconds < 1 || ttlSeconds > SESSION_MAX_SECONDS) {
+    throw new Error("Invalid session TTL");
+  }
+}
+
+/** Seconds a record may live: the idle timeout, capped by the absolute expiry. */
+export function sessionTtl(
+  record: Pick<SessionRecord, "expiresAt">, idleSeconds: number,
+  nowSeconds: number = Math.floor(Date.now() / 1000),
+): number {
+  return Math.min(idleSeconds, record.expiresAt - nowSeconds, SESSION_MAX_SECONDS);
 }
 
 export class RedisSessionRegistry {
   constructor(private readonly redis: SessionRedisCommands) {}
 
-  async register(sessionId: string, ttlSeconds: number): Promise<void> {
-    if (!Number.isInteger(ttlSeconds) || ttlSeconds < 1 || ttlSeconds > SESSION_MAX_SECONDS) {
-      throw new Error("Invalid session TTL");
-    }
+  async register(sessionId: string, record: SessionRecord, ttlSeconds: number): Promise<void> {
+    validTtl(ttlSeconds);
     // NX prevents accidental replacement if a random ID somehow collided.
-    const result = await this.redis.set(sessionRegistryKey(sessionId), "1", {
+    const result = await this.redis.set(sessionRegistryKey(sessionId), sealSessionRecord(record), {
       EX: ttlSeconds, NX: true,
     });
     if (result !== "OK") throw new Error("Session ID collision");
   }
 
+  /** Store refreshed tokens. XX: a session revoked meanwhile is never resurrected. */
+  async replace(sessionId: string, record: SessionRecord, ttlSeconds: number): Promise<boolean> {
+    validTtl(ttlSeconds);
+    const result = await this.redis.set(sessionRegistryKey(sessionId), sealSessionRecord(record), {
+      EX: ttlSeconds, XX: true,
+    });
+    return result === "OK";
+  }
+
+  async load(sessionId: string): Promise<SessionRecord | null> {
+    const value = await this.redis.get(sessionRegistryKey(sessionId));
+    return typeof value === "string" ? openSessionRecord(value) : null;
+  }
+
   async isActive(sessionId: string): Promise<boolean> {
-    return (await this.redis.exists(sessionRegistryKey(sessionId))) === 1;
+    return (await this.load(sessionId)) !== null;
+  }
+
+  /** Record activity: slide the idle timeout, never past the absolute expiry. */
+  async touch(sessionId: string, idleSeconds: number): Promise<boolean> {
+    const record = await this.load(sessionId);
+    if (!record) return false;
+    const ttl = sessionTtl(record, idleSeconds);
+    if (ttl < 1) return false;
+    await this.redis.expire(sessionRegistryKey(sessionId), ttl);
+    return true;
   }
 
   async revoke(sessionId: string): Promise<void> {
     // Deletion takes effect for every replica. A missing record is idempotent.
-    await this.redis.del(sessionRegistryKey(sessionId));
+    await this.redis.del([sessionRegistryKey(sessionId), sessionRefreshLockKey(sessionId)]);
+  }
+
+  /** One replica refreshes a session at a time, so a rotating refresh token is used once. */
+  async acquireRefreshLock(sessionId: string): Promise<boolean> {
+    const result = await this.redis.set(sessionRefreshLockKey(sessionId), "1", {
+      PX: REFRESH_LOCK_MILLISECONDS, NX: true,
+    });
+    return result === "OK";
+  }
+
+  async releaseRefreshLock(sessionId: string): Promise<void> {
+    await this.redis.del(sessionRefreshLockKey(sessionId));
   }
 }
 

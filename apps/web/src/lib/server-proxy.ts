@@ -12,7 +12,9 @@ import { cookies } from "next/headers";
 
 import { browserOidcSettings } from "./oidc-client";
 import { SESSION_COOKIE, readSession } from "./oidc-session";
+import { refreshAccessToken } from "./oidc-client";
 import { getSessionRegistry } from "./session-registry";
+import { SessionExpired, activeAccessToken } from "./session-tokens";
 import { securityEnabled } from "./security";
 
 type BackendPayload =
@@ -62,7 +64,8 @@ export async function callBackend(path: string, init?: RequestInit): Promise<Gat
   );
   let token: string | undefined;
   if (oidc) {
-    if (!browserOidcSettings()) {
+    const settings = browserOidcSettings();
+    if (!settings) {
       return { status: 503, body: { detail: "Browser OIDC sign-in is not configured." } };
     }
     const cookieStore = await cookies();
@@ -71,12 +74,17 @@ export async function callBackend(path: string, init?: RequestInit): Promise<Gat
       return { status: 401, body: { detail: "Authentication required." } };
     }
     try {
-      const valid = await (await getSessionRegistry()).isActive(session.sid);
-      if (!valid) return { status: 401, body: { detail: "Authentication required." } };
-    } catch {
+      token = await activeAccessToken(session.sid, {
+        registry: await getSessionRegistry(),
+        refresh: (refreshToken) => refreshAccessToken(settings, refreshToken),
+        idleSeconds: settings.lifetimes.idleSeconds,
+      });
+    } catch (cause) {
+      if (cause instanceof SessionExpired) {
+        return { status: 401, body: { detail: "Authentication required." } };
+      }
       return { status: 503, body: { detail: "Session verification temporarily unavailable." } };
     }
-    token = session.accessToken;
   } else {
     token = process.env.EVIDENCEOS_API_SERVICE_TOKEN;
     if (protectedMode && (!token || token.length < 32)) {

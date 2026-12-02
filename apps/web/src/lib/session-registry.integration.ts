@@ -4,9 +4,14 @@ import { createConnection, createServer, type Server, type Socket } from "node:n
 import test from "node:test";
 import { createClient } from "redis";
 
+import { randomBytes } from "node:crypto";
+
 import {
-  createSessionId, RedisSessionRegistry, sessionReconnectDelay,
+  createSessionId, RedisSessionRegistry, sessionReconnectDelay, sessionRegistryKey,
 } from "./session-registry.ts";
+import { sessionRecord } from "./session-test-support.ts";
+
+process.env.EVIDENCEOS_WEB_SESSION_KEY ||= randomBytes(32).toString("base64url");
 
 test("Redis shares live session decisions across replicas and revokes immediately", async () => {
   const url = process.env.EVIDENCEOS_REDIS_TEST_URL || "redis://127.0.0.1:6379";
@@ -22,15 +27,32 @@ test("Redis shares live session decisions across replicas and revokes immediatel
     const sid = createSessionId();
     try {
       assert.equal(await replica.isActive(sid), false);
-      await owner.register(sid, 90);
+      await owner.register(sid, sessionRecord(), 90);
       assert.equal(await replica.isActive(sid), true);
       await replica.revoke(sid);
       assert.equal(await owner.isActive(sid), false);
     } finally {
       await owner.revoke(sid);
     }
+    // Refresh coordination across replicas: one lock holder, XX never resurrects.
+    const refreshing = createSessionId();
+    try {
+      await owner.register(refreshing, sessionRecord(), 90);
+      assert.equal(await owner.acquireRefreshLock(refreshing), true);
+      assert.equal(await replica.acquireRefreshLock(refreshing), false);
+      const rotated = sessionRecord({ accessToken: "rotated-access-token" });
+      assert.equal(await owner.replace(refreshing, rotated, 90), true);
+      assert.equal((await replica.load(refreshing))?.accessToken, "rotated-access-token");
+      assert.equal(await replica.touch(refreshing, 600), true);
+      assert.ok((await second.ttl(sessionRegistryKey(refreshing))) > 90);
+      await replica.revoke(refreshing);
+      assert.equal(await owner.replace(refreshing, rotated, 90), false);
+      assert.equal(await owner.acquireRefreshLock(refreshing), true, "revoke drops the lock");
+    } finally {
+      await owner.revoke(refreshing);
+    }
     const shortLived = createSessionId();
-    await owner.register(shortLived, 1);
+    await owner.register(shortLived, sessionRecord(), 1);
     assert.equal(await replica.isActive(shortLived), true);
     await new Promise((resolve) => setTimeout(resolve, 1250));
     assert.equal(await replica.isActive(shortLived), false);
@@ -93,7 +115,7 @@ test("a live registry fails closed during a long Redis outage and recovers witho
     await client.connect();
     const registry = new RedisSessionRegistry(client);
     const sid = createSessionId();
-    await registry.register(sid, 90);
+    await registry.register(sid, sessionRecord(), 90);
     assert.equal(await registry.isActive(sid), true);
 
     await stopTcpProxy(proxy);

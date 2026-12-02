@@ -108,7 +108,6 @@ test("Redis revocation outage prevents pretending local or provider logout succe
   const { SESSION_COOKIE, sealCookie } = await import("./oidc-session.ts");
   const cookie = sealCookie(SESSION_COOKIE, {
     sid: randomBytes(32).toString("base64url"),
-    accessToken: "staging-only-access-token",
     expiresAt: Math.floor(Date.now() / 1000) + 60,
   });
   const response = await logout(new NextRequest(origin + "/auth/logout", {

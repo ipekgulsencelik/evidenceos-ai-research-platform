@@ -12,6 +12,7 @@ const settings: BrowserOidcSettings = {
   issuer, clientId: "evidenceos-web-staging", clientSecret: "secret-not-exposed",
   origin: "http://127.0.0.1:3101", callbackUrl: "http://127.0.0.1:3101/auth/callback",
   apiAudience: "evidenceos-api-staging", secureCookies: false,
+  lifetimes: { idleSeconds: 1800, absoluteSeconds: 28800 },
 };
 
 test("only a trusted HTTPS end-session endpoint under the exact issuer is accepted", () => {
