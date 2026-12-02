@@ -65,7 +65,7 @@ A `verified` DOI status means Crossref has matching bibliographic metadata, **no
 
 The backend uses Clean Architecture: `domain <- application <- presentation` with the infrastructure adapters implementing domain ports and dependency composition at the API edge. The web application has separate typed API contracts, validation, route handlers, components, and server-side outbound communication.
 
-GitHub Actions runs backend lint, strict typing, coverage, PostgreSQL and Redis integration, frontend TypeScript/tests/build, npm audit, container builds and synthetic operational checks. See [verified baseline](VERIFICATION.md), [architecture](docs/architecture/README.md) and [supply-chain gates](docs/supply-chain-hardening.md). Python dependencies are not yet locked.
+GitHub Actions runs backend lint, strict typing, coverage, PostgreSQL and Redis integration, frontend TypeScript/tests/build, npm audit, container builds and synthetic operational checks. See [verified baseline](VERIFICATION.md), [architecture](docs/architecture/README.md) and [supply-chain gates](docs/supply-chain-hardening.md). Python dependencies are resolved from the committed `apps/api/uv.lock`; CI, local checks and the API image install with `uv sync --locked`.
 
 ## Operational and security limitations
 

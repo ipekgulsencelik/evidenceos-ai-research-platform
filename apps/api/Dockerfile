@@ -9,11 +9,11 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 COPY --from=uv-bin /uv /uvx /usr/local/bin/
 WORKDIR /app
-COPY pyproject.toml README.md ./
+COPY pyproject.toml uv.lock README.md ./
 COPY src ./src
 COPY migrations ./migrations
 COPY alembic.ini ./alembic.ini
-RUN uv sync --no-dev --no-editable && \
+RUN uv sync --locked --no-dev --no-editable && \
     useradd --uid 10001 --create-home appuser && \
     chown -R appuser:appuser /app
 USER appuser

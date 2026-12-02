@@ -8,4 +8,4 @@ The API provides OpenAlex search, Crossref DOI checks, PDF passage retrieval, co
 
 Academic search additionally returns nullable publication_type, journal, volume, issue, first_page and last_page fields from OpenAlex. Bibliography downloads use academic search metadata entirely in the browser; no new API route or migration is required.
 
-Run from this directory: `uv sync`, `uv run ruff check .`, `uv run mypy`, and `uv run pytest --cov=evidenceos --cov-fail-under=80`. Python lockfile enforcement remains pending; see [supply-chain hardening](../../docs/supply-chain-hardening.md). Do not use production or personal research databases for tests.
+Run from this directory: `uv sync --locked`, `uv run ruff check .`, `uv run mypy`, and `uv run pytest --cov=evidenceos --cov-fail-under=80`. Dependencies are pinned by the committed `uv.lock`; after changing `pyproject.toml`, run `uv lock` and commit the updated lockfile. See [supply-chain hardening](../../docs/supply-chain-hardening.md). Do not use production or personal research databases for tests.

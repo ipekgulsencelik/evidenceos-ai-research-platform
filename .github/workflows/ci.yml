@@ -19,11 +19,13 @@ jobs:
         uses: astral-sh/setup-uv@v6
         with:
           enable-cache: true
-          cache-dependency-glob: apps/api/pyproject.toml
+          cache-dependency-glob: |
+            apps/api/pyproject.toml
+            apps/api/uv.lock
       - name: Install Python
         run: uv python install 3.12
-      - name: Sync pinned dependencies
-        run: uv sync
+      - name: Sync locked dependencies
+        run: uv sync --locked
       - name: Ruff lint
         run: uv run ruff check .
       - name: Ruff format
@@ -69,7 +71,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
       - run: uv python install 3.12
-      - run: uv sync
+      - run: uv sync --locked
       - name: Apply migration
         run: uv run alembic upgrade head
       - name: PostgreSQL tests
