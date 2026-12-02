@@ -38,6 +38,7 @@ import {
   validateSearch,
 } from "@/lib/academic";
 import type { AcademicWork, CitationCheck } from "@/lib/academic";
+import { JournalCitationPreviewPanel } from "@/components/journal-citation-preview";
 
 type SearchState = "idle" | "loading" | "success" | "error";
 type VerifyState = "idle" | "loading" | "success" | "error";
@@ -119,7 +120,7 @@ function VerificationResult({ check }: { check: CitationCheck }) {
   const mismatch = status === "title_mismatch";
   const title = verified ? "Bibliographic metadata verified" : mismatch ? "Title mismatch found" : "DOI not found in Crossref";
   const description = verified
-    ? "Crossref has a record for this DOI, and its title matches the expected title if supplied. This does not verify scientific claims."
+    ? "Crossref has a record for this DOI, and its title is sufficiently similar to the expected title if supplied. This does not verify scientific claims."
     : mismatch
       ? "Crossref returned this DOI, but the title does not match the expected title. Check the details below."
       : "Crossref has no record for this DOI. Another DOI registration agency may still have it.";
@@ -150,6 +151,7 @@ export function ResearchWorkspace() {
   const [doi, setDoi] = useState("");
   const [expectedTitle, setExpectedTitle] = useState("");
   const [check, setCheck] = useState<CitationCheck | null>(null);
+  const [citationWork, setCitationWork] = useState<AcademicWork | null>(null);
   const [verifyState, setVerifyState] = useState<VerifyState>("idle");
   const [verifyError, setVerifyError] = useState<string | null>(null);
   const searchController = useRef<AbortController | null>(null);
@@ -216,6 +218,7 @@ export function ResearchWorkspace() {
 
   function chooseForVerification(work: AcademicWork) {
     verifyController.current?.abort();
+    setCitationWork(work);
     setDoi(work.doi || "");
     setExpectedTitle(work.title);
     setCheck(null);
@@ -273,6 +276,7 @@ export function ResearchWorkspace() {
                 </form>
                 {verifyError && <div role="alert" className="alert"><CircleAlert size={16} style={{ flexShrink: 0 }} />{verifyError}</div>}
                 {verifyState === "success" && check && <VerificationResult check={check} />}
+                {verifyState === "success" && check && citationWork && <JournalCitationPreviewPanel work={citationWork} check={check} />}
                 <p className="hint-line" style={{ lineHeight: 1.65, alignItems: "flex-start" }}><LockKeyhole size={12} style={{ flexShrink: 0, marginTop: 3 }} />Metadata verification does not establish that a publication supports a scientific claim.</p>
               </section>
               <div className="info-panel"><div className="info-heading"><Sparkles size={16} /> An evidence-first workflow</div><p>Every paper links to its source. DOI matches are checked with Crossref; deeper claim verification and legal research are planned for future releases.</p></div>
