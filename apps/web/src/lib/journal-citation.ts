@@ -2,8 +2,12 @@
 import type { AcademicWork, CitationAuthor, CitationCheck } from "./academic";
 
 export type JournalCitationStyle = "apa7" | "vancouver";
+export interface CitationSpan {
+  readonly text: string;
+  readonly italic?: boolean;
+}
 export type JournalCitationPreview =
-  | { ok: true; text: string; warnings: readonly string[] }
+  | { ok: true; text: string; warnings: readonly string[]; spans: readonly CitationSpan[] }
   | { ok: false; reason: string };
 
 const clean = (s: string | null | undefined): string =>
@@ -64,23 +68,28 @@ function name(author: CitationAuthor, apa: boolean): string {
   const short = initials(clean(author.given_name), apa);
   return short ? family + (apa ? ", " : " ") + (apa ? short : Array.from(short).slice(0, 2).join("")) : family;
 }
-function apa7(r: JournalRecord): string {
+function apa7(r: JournalRecord): readonly CitationSpan[] {
   const authors = r.authors.map(a => name(a, true));
   const byline = authors.length > 20
     ? authors.slice(0, 19).join(", ") + ", . . . " + authors[authors.length - 1]
     : authors.length === 1 ? authors[0] : authors.slice(0, -1).join(", ") + ", & " + authors[authors.length - 1];
-  const volume = r.volume ? ", " + r.volume + (r.issue ? "(" + r.issue + ")" : "") : r.issue ? "(" + r.issue + ")" : "";
-  return period(byline) + " (" + r.year + "). " + period(r.title) + " " +
-    period(r.journal + volume + (r.pages ? ", " + r.pages : "")) + " https://doi.org/" + r.doi;
+  const italic = r.journal + (r.volume ? ", " + r.volume : "");
+  const tail = (r.issue ? "(" + r.issue + ")" : "") + (r.pages ? ", " + r.pages : "");
+  const suffix = /[.!?]$/.test(italic + tail) ? "" : ".";
+  return [
+    { text: period(byline) + " (" + r.year + "). " + period(r.title) + " " },
+    { text: italic, italic: true },
+    { text: tail + suffix + " https://doi.org/" + r.doi },
+  ];
 }
-function vancouver(r: JournalRecord): string {
+function vancouver(r: JournalRecord): readonly CitationSpan[] {
   const byline = r.authors.map(a => name(a, false)).join(", ");
   const issue = r.issue ? "(" + r.issue + ")" : "";
-  return period(byline) + " " + period(r.title) + " " + period(r.journal) + " " +
+  return [{ text: period(byline) + " " + period(r.title) + " " + period(r.journal) + " " +
     period(String(r.year) + (r.volume || issue ? ";" + r.volume + issue : "") + (r.pages ? ":" + r.pages : "")) +
-    " doi: " + r.doi + ".";
+    " doi: " + r.doi + "." }];
 }
-const strategies: Readonly<Record<JournalCitationStyle, (r: JournalRecord) => string>> = { apa7, vancouver };
+const strategies: Readonly<Record<JournalCitationStyle, (r: JournalRecord) => readonly CitationSpan[]>> = { apa7, vancouver };
 
 export function previewJournalCitation(work: AcademicWork, check: CitationCheck, style: JournalCitationStyle): JournalCitationPreview {
   if (!Object.prototype.hasOwnProperty.call(strategies, style)) return { ok: false, reason: "Unsupported citation style." };
@@ -109,11 +118,12 @@ export function previewJournalCitation(work: AcademicWork, check: CitationCheck,
   const pages = !first ? "" : last && last !== first ? first + (style === "apa7" ? "–" : "-") + last : first;
   const warnings = [
     "Draft only: check the original publication, author spelling, title capitalization, and required style.",
-    style === "apa7" ? "Plain text: apply italics to journal and volume and a hanging indent."
+    style === "apa7" ? "Plain text: apply italics to journal and volume and a hanging indent. HTML drafts include these styles."
       : "Full journal title and unshortened pages are retained; check required NLM abbreviation and journal-specific rules.",
   ];
   if (!volume || !issue || !pages) warnings.push("Some volume, issue, or page fields are unavailable; check whether they apply.");
   if (metadata.publication_year === null) warnings.push("Crossref did not supply a publication year.");
   if (authors.some(a => !clean(a.literal_name) && !clean(a.given_name))) warnings.push("At least one author has a family name only.");
-  return { ok: true, text: strategies[style]({ authors, title: plainText(work.title), journal, year, volume, issue, pages, doi }), warnings };
+  const spans = strategies[style]({ authors, title: plainText(work.title), journal, year, volume, issue, pages, doi });
+  return { ok: true, text: spans.map(span => span.text).join(""), spans, warnings };
 }
