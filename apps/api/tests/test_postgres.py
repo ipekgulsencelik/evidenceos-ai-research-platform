@@ -383,3 +383,59 @@ async def test_postgres_citation_quota_and_unit_of_work() -> None:
         assert len(await service.list(project.id, limit=100)) == 100
     finally:
         await engine.dispose()
+
+
+@pytest.mark.integration
+@pytest.mark.asyncio
+async def test_postgres_concurrent_citation_quota_and_duplicate() -> None:
+    import asyncio
+    from dataclasses import replace
+
+    from evidenceos.application.use_cases.saved_citations import ProjectCitationLibrary
+    from evidenceos.domain.errors import InvalidResearchWorkspace
+    from tests.test_saved_citations import METADATA, Provider
+
+    dsn = os.getenv("EVIDENCEOS_TEST_DATABASE_URL")
+    if not dsn:
+        pytest.skip("requires an explicit disposable PostgreSQL database")
+    engine = create_async_engine(dsn)
+    try:
+        sessions = async_sessionmaker(engine, expire_on_commit=False)
+
+        def factory() -> SqlAlchemyUnitOfWork:
+            return SqlAlchemyUnitOfWork(sessions)
+
+        project = await CreateProject(factory).execute(
+            CreateProjectCommand("Concurrent citation quota", ResearchDomain.ACADEMIC)
+        )
+        service = ProjectCitationLibrary(factory)
+        saved = await service.save(Provider(), project.id, METADATA.doi, METADATA.title)
+        async with factory() as uow:
+            for index in range(98):
+                assert await uow.saved_citations.add_if_absent(
+                    replace(saved, doi=f"10.1234/concurrent-{index}")
+                )
+            await uow.commit()
+
+        async def insert_one(doi: str) -> bool:
+            try:
+                async with factory() as uow:
+                    inserted = await uow.saved_citations.add_if_absent(replace(saved, doi=doi))
+                    await uow.commit()
+                    return inserted
+            except InvalidResearchWorkspace:
+                return False
+
+        results = await asyncio.wait_for(
+            asyncio.gather(insert_one("10.1234/race-a"), insert_one("10.1234/race-b")),
+            timeout=20,
+        )
+        assert sum(results) == 1
+        assert len(await service.list(project.id, limit=100)) == 100
+        duplicate = await asyncio.wait_for(
+            asyncio.gather(insert_one(saved.doi), insert_one(saved.doi)), timeout=20
+        )
+        assert not any(duplicate)
+        assert len(await service.list(project.id, limit=100)) == 100
+    finally:
+        await engine.dispose()
