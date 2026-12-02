@@ -1,12 +1,22 @@
 /** Browser adapter for a user-initiated local download. */
 import type { TextDownloadArtifact } from "./citation-download";
 
+import type { DocxArtifact } from "./docx-citation";
+
 export function downloadTextArtifact(artifact: TextDownloadArtifact): void {
-  const url = URL.createObjectURL(new Blob([artifact.text], { type: artifact.mimeType }));
+  downloadBlob(artifact.filename, new Blob([artifact.text], { type: artifact.mimeType }));
+}
+
+export function downloadDocxArtifact(artifact: DocxArtifact): void {
+  downloadBlob(artifact.filename, new Blob([artifact.bytes], { type: artifact.mimeType }));
+}
+
+function downloadBlob(filename: string, blob: Blob): void {
+  const url = URL.createObjectURL(blob);
   try {
     const anchor = document.createElement("a");
     anchor.href = url;
-    anchor.download = artifact.filename;
+    anchor.download = filename;
     document.body.appendChild(anchor);
     try {
       anchor.click();
