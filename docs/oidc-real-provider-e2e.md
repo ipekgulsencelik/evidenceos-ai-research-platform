@@ -70,10 +70,12 @@ run locally from `apps/web` after setting the five
 
 ```powershell
 npm ci
-npm install --no-save --package-lock=false @playwright/test@1.56.1
 npx playwright install chromium
 npx playwright test --config playwright.staging.config.mjs
 ```
+
+`npm ci` installs the locked `@playwright/test` devDependency; do not install
+another Playwright version on top of it, which would re-resolve the locked tree.
 
 ## Verified flows when the staging gate passes
 
