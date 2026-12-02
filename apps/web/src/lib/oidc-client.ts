@@ -17,9 +17,11 @@ export interface BrowserOidcSettings {
   lifetimes: SessionLifetimes;
   /** Request `offline_access` so providers that require it issue a refresh token. */
   offlineAccess: boolean;
+  /** Send prompt=consent with offline_access (OIDC Core 11). Requires offlineAccess. */
+  offlineAccessPromptConsent: boolean;
 }
 
-function offlineAccessSetting(raw: string | undefined): boolean | null {
+function booleanSetting(raw: string | undefined): boolean | null {
   if (raw === undefined || raw === "" || raw === "false") return false;
   return raw === "true" ? true : null;
 }
@@ -27,6 +29,16 @@ function offlineAccessSetting(raw: string | undefined): boolean | null {
 /** Scopes for the authorization request; never taken from a request parameter. */
 export function authorizationScope(settings: Pick<BrowserOidcSettings, "offlineAccess">): string {
   return settings.offlineAccess ? "openid offline_access" : "openid";
+}
+
+/** Authorization-request parameters derived only from server configuration. */
+export function authorizationParameters(
+  settings: Pick<BrowserOidcSettings, "offlineAccess" | "offlineAccessPromptConsent">,
+): { scope: string; prompt?: "consent" } {
+  const scope = authorizationScope(settings);
+  return settings.offlineAccess && settings.offlineAccessPromptConsent
+    ? { scope, prompt: "consent" }
+    : { scope };
 }
 
 export function browserOidcSettings(): BrowserOidcSettings | null {
@@ -37,7 +49,14 @@ export function browserOidcSettings(): BrowserOidcSettings | null {
   const origin = process.env.EVIDENCEOS_WEB_ORIGIN || "";
   const apiAudience = process.env.EVIDENCEOS_OIDC_AUDIENCE || "";
   const lifetimes = sessionLifetimes();
-  const offlineAccess = offlineAccessSetting(process.env.EVIDENCEOS_OIDC_WEB_OFFLINE_ACCESS);
+  const offlineAccess = booleanSetting(process.env.EVIDENCEOS_OIDC_WEB_OFFLINE_ACCESS);
+  const offlineAccessPromptConsent = booleanSetting(
+    process.env.EVIDENCEOS_OIDC_WEB_OFFLINE_ACCESS_PROMPT_CONSENT,
+  );
+  // prompt=consent without offline_access is a configuration error, not a no-op.
+  if (offlineAccessPromptConsent === null || (offlineAccessPromptConsent && !offlineAccess)) {
+    return null;
+  }
 
   if (!lifetimes || offlineAccess === null || !sessionKeyConfigured() || !sessionRegistryConfigured() || !issuer || clientId.length < 1 ||
       clientId.length > 256 || clientSecret.length < 20 ||
@@ -65,6 +84,7 @@ export function browserOidcSettings(): BrowserOidcSettings | null {
       secureCookies: !insecureLocal,
       lifetimes,
       offlineAccess,
+      offlineAccessPromptConsent,
     };
   } catch {
     return null;
