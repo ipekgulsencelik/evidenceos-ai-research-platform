@@ -435,7 +435,7 @@ async def test_postgres_concurrent_citation_quota_and_duplicate() -> None:
         duplicate = await asyncio.wait_for(
             asyncio.gather(insert_one(saved.doi), insert_one(saved.doi)), timeout=20
         )
-        assert duplicate == [False, False]
+        assert not any(duplicate)
         assert len(await service.list(project.id, limit=100)) == 100
     finally:
         await engine.dispose()
