@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import test from "node:test";
 
-import { browserOidcSettings } from "./oidc-client.ts";
+import { authorizationScope, browserOidcSettings } from "./oidc-client.ts";
 import {
   FLOW_COOKIE, SESSION_COOKIE, openCookie, openSessionRecord, readFlow, readSession,
   sealCookie, sealSessionRecord, sessionKeyConfigured, sessionLifetimes,
@@ -125,4 +125,21 @@ test("session lifetimes default to 30 min idle / 8 h absolute and reject unsafe 
   assert.deepEqual(sessionLifetimes(), { idleSeconds: 900, absoluteSeconds: 43200 });
   delete process.env.EVIDENCEOS_WEB_SESSION_IDLE_SECONDS;
   delete process.env.EVIDENCEOS_WEB_SESSION_ABSOLUTE_SECONDS;
+});
+
+test("offline_access is opt-in, exact-valued and fails closed on typos", () => {
+  configure();
+  delete process.env.EVIDENCEOS_OIDC_WEB_OFFLINE_ACCESS;
+  assert.equal(browserOidcSettings()?.offlineAccess, false);
+  assert.equal(authorizationScope({ offlineAccess: false }), "openid");
+  process.env.EVIDENCEOS_OIDC_WEB_OFFLINE_ACCESS = "true";
+  assert.equal(browserOidcSettings()?.offlineAccess, true);
+  assert.equal(authorizationScope({ offlineAccess: true }), "openid offline_access");
+  process.env.EVIDENCEOS_OIDC_WEB_OFFLINE_ACCESS = "false";
+  assert.equal(browserOidcSettings()?.offlineAccess, false);
+  for (const value of ["1", "yes", "TRUE", "openid offline_access"]) {
+    process.env.EVIDENCEOS_OIDC_WEB_OFFLINE_ACCESS = value;
+    assert.equal(browserOidcSettings(), null, value);
+  }
+  delete process.env.EVIDENCEOS_OIDC_WEB_OFFLINE_ACCESS;
 });

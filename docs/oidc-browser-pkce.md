@@ -105,9 +105,37 @@ a POST-only **Sign out** action. Local and service-token modes remain intact.
 - Refreshed tokens are written with Redis `SET XX`, so a logout that happens
   while a refresh is in flight is never undone.
 - If the provider issues **no refresh token** to the web client, the session
-  ends 30 seconds before the access token expires, as before. Some providers
-  only issue refresh tokens for the `offline_access` scope; this release
-  requests only `openid`.
+  ends 30 seconds before the access token expires, as before.
+
+### `offline_access` (opt-in)
+
+Some providers (for example Microsoft Entra ID and Auth0) only issue a refresh
+token when the `offline_access` scope is requested. Set
+`EVIDENCEOS_OIDC_WEB_OFFLINE_ACCESS=true` to request `openid offline_access`.
+Only the exact values `true` and `false` (or unset, meaning `false`) are
+accepted; anything else disables OIDC sign-in (503) rather than guessing.
+
+Leave it unset for Keycloak: Keycloak already issues refresh tokens for
+`openid`, and its `offline_access` tokens are **offline tokens** that survive
+the Keycloak browser session and RP-Initiated Logout. The provider must also
+allow the scope for the web client (and may show a consent screen). Per OIDC
+Core, a provider may ignore `offline_access` unless `prompt=consent` is sent;
+this release does not send it, so confirm that your provider actually returns
+a refresh token (sessions otherwise stay short, which is safe).
+
+EvidenceOS idle and absolute limits apply either way: an offline refresh token
+never keeps an EvidenceOS session alive beyond them.
+
+### Sign-out
+
+Logout deletes the server-side session record, including the refresh token,
+then revokes that refresh token at the provider's RFC 7009 revocation
+endpoint (server-to-server, client-authenticated, 3 s bound) before the
+RP-Initiated Logout redirect. The token is sent only to a revocation endpoint
+on the pinned issuer's origin and path. Revocation is best effort: providers
+without a revocation endpoint (for example Entra ID) or a failed call do not
+block logout, because the only copy of the token has already been deleted
+and it never reached the browser.
 - OIDC mode redirects unauthenticated HTML requests to login, returns 401
   for API requests, and rejects cross-origin state-changing API requests.
   Logout requires a same-origin POST with a non-safelisted header; exact `Origin` is checked when present, and missing `Origin` requires `Sec-Fetch-Site: same-origin`.
@@ -125,9 +153,7 @@ valid until its expiry or provider-side revocation. Also, already-in-flight
 API requests may finish after logout. The app now requests RP-Initiated Logout when supported by the
 configured provider. If discovery is unavailable, the local session remains
 revoked while the user receives an explicit warning; IdP logout is not claimed.
-A Keycloak confirmation screen may require user action. Logout deletes the server-side refresh token but does not call the
-provider's token revocation endpoint; RP-Initiated Logout ends the IdP
-session where supported. For higher assurance, add token revocation/introspection as
+A Keycloak confirmation screen may require user action. For higher assurance, add access-token introspection as
 supported by the provider, device/session inventory, anomaly detection,
 IdP-specific token lifecycle policy, replay protection for OAuth transaction
 cookies, and automated real-provider integration tests. Deploy only with
