@@ -157,6 +157,13 @@ export function previewJournalCitation(work: AcademicWork, check: CitationCheck,
 
 
 /** Format a stored Crossref snapshot directly, without inventing a search result or verification response. */
+/** A single stored page range ("10-15", "e10–e15") with the style's dash:
+ * en dash for APA, hyphen for Vancouver/NLM. Lists or unusual values such as
+ * "10-15, 20-25" are left exactly as the source reported them. */
+function styledPageRange(pages: string, style: JournalCitationStyle): string {
+  const range = /^([A-Za-z]?\d+[A-Za-z]?)\s*[-\u2010-\u2015\u2212]\s*([A-Za-z]?\d+[A-Za-z]?)$/.exec(pages);
+  return range ? range[1] + (style === "apa7" ? "–" : "-") + range[2] : pages;
+}
 export function previewSavedJournalCitation(saved: SavedCitation, style: JournalCitationStyle): JournalCitationPreview {
   if (!Object.prototype.hasOwnProperty.call(strategies, style)) return { ok: false, reason: "Unsupported citation style." };
   const doi = bareDoi(saved.doi), journal = plainText(saved.journal), title = plainText(saved.title);
@@ -172,7 +179,7 @@ export function previewSavedJournalCitation(saved: SavedCitation, style: Journal
   }
   const volume = clean(saved.volume), issue = clean(saved.issue);
   const sourcePages = clean(saved.pages), article = clean(saved.article_number);
-  const pages = sourcePages || (article ? (style === "apa7" ? "Article " : "") + article : "");
+  const pages = (sourcePages && styledPageRange(sourcePages, style)) || (article ? (style === "apa7" ? "Article " : "") + article : "");
   const warnings = [
     "Draft from stored Crossref metadata; review the original publication and current citation rules.",
     style === "apa7" ? "Plain text: italicize the journal and volume; HTML includes these styles."
