@@ -4,6 +4,8 @@ Status: proposed, not implemented. No production release authorization.
 
 ## A1: Python dependency reproducibility
 
+Status: lockfile committed and enforced (`uv sync --locked`) in both Python CI jobs, `scripts/check.*` and the API Dockerfile. Pending: a green full CI run and recorded image builds for the lockfile commit.
+
 On a trusted machine with package registry access, run from apps/api:
 
 ```sh
