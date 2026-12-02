@@ -34,7 +34,7 @@ from evidenceos.infrastructure.providers.groq_evidence import (
 )
 from evidenceos.infrastructure.providers.pypdf_document import InvalidPdfDocument, PdfTooLarge
 from evidenceos.infrastructure.redis_rate_limits import RedisApiRateLimiter
-from evidenceos.presentation.api.access import require_project_access
+from evidenceos.presentation.api.access import assert_project_routes_authorized
 from evidenceos.presentation.api.body_guard import RequestBodyGuard
 from evidenceos.presentation.api.observability import observe_completion, route_group
 from evidenceos.presentation.api.rate_limits import enforce_research_rate_limit
@@ -191,13 +191,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def handle_document_input(request: Request, exc: ValueError) -> JSONResponse:
         return JSONResponse(status_code=422, content={"detail": str(exc)})
 
-    # Keep identity verification on all research routes, but do not construct
-    # a database UoW for stateless routes with no project identifier.
+    # Identity verification and quotas apply to every research route. Routes
+    # with a {project_id} additionally declare their own project_permission(...);
+    # assert_project_routes_authorized below refuses to start without it.
     authenticated = [Depends(enforce_research_rate_limit)]
-    project_scoped = [Depends(enforce_research_rate_limit), Depends(require_project_access)]
-    for router in (literature_router, document_router, evidence_router, academic_router):
-        app.include_router(router, prefix="/api/v1", dependencies=authenticated)
     for router in (
+        literature_router,
+        document_router,
+        evidence_router,
+        academic_router,
         projects_router,
         workspace_router,
         library_router,
@@ -206,10 +208,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         quality_router,
         access_router,
     ):
-        app.include_router(router, prefix="/api/v1", dependencies=project_scoped)
+        app.include_router(router, prefix="/api/v1", dependencies=authenticated)
     app.include_router(identity_router, prefix="/api/v1", dependencies=authenticated)
     # Health probes are deliberately public for container orchestration.
     app.include_router(health_router, prefix="/api/v1")
+    assert_project_routes_authorized(app.routes)
     return app
 
 

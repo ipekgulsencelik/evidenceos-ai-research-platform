@@ -6,9 +6,11 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Request
 
 from evidenceos.application.use_cases.methodology import ReviewStudyMethodology
+from evidenceos.domain.entities.access import ProjectAction
 from evidenceos.domain.ports.methodology import MethodologyAnalyst
 from evidenceos.domain.ports.repositories import UnitOfWorkFactory
 from evidenceos.infrastructure.providers.groq_methodology import GroqMethodologyAnalyst
+from evidenceos.presentation.api.access import project_permission
 from evidenceos.presentation.api.dependencies import get_uow_factory
 from evidenceos.presentation.api.methodology_schemas import (
     MethodologyReportResponse,
@@ -28,7 +30,11 @@ def get_methodology_analyst(request: Request) -> MethodologyAnalyst:
     )
 
 
-@router.post("/methodology-review", response_model=MethodologyReportResponse)
+@router.post(
+    "/methodology-review",
+    response_model=MethodologyReportResponse,
+    dependencies=[project_permission(ProjectAction.WRITE)],
+)
 async def review_methodology(
     project_id: UUID,
     entry_id: UUID,
