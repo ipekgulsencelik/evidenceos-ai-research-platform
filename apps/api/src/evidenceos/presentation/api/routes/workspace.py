@@ -19,6 +19,7 @@ from evidenceos.domain.ports.literature import LiteratureAnalyst
 from evidenceos.domain.ports.repositories import UnitOfWorkFactory
 from evidenceos.presentation.api.access import project_permission
 from evidenceos.presentation.api.dependencies import get_uow_factory
+from evidenceos.presentation.api.rate_limits import high_cost
 from evidenceos.presentation.api.routes.literature import (
     extract_pdf_profile,
     get_literature_analyst,
@@ -37,7 +38,7 @@ router = APIRouter(prefix="/projects/{project_id}/literature", tags=["research w
     "/analyze-pdf",
     status_code=status.HTTP_201_CREATED,
     response_model=SavedLiteratureResponse,
-    dependencies=[project_permission(ProjectAction.WRITE)],
+    dependencies=[project_permission(ProjectAction.WRITE), high_cost()],
 )
 async def analyze_and_save_pdf(
     project_id: UUID,

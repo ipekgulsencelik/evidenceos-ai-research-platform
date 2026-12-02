@@ -16,6 +16,7 @@ from evidenceos.presentation.api.methodology_schemas import (
     MethodologyReportResponse,
     MethodologyReviewRequest,
 )
+from evidenceos.presentation.api.rate_limits import high_cost
 
 router = APIRouter(
     prefix="/projects/{project_id}/literature/{entry_id}", tags=["methodology review"]
@@ -33,7 +34,7 @@ def get_methodology_analyst(request: Request) -> MethodologyAnalyst:
 @router.post(
     "/methodology-review",
     response_model=MethodologyReportResponse,
-    dependencies=[project_permission(ProjectAction.WRITE)],
+    dependencies=[project_permission(ProjectAction.WRITE), high_cost()],
 )
 async def review_methodology(
     project_id: UUID,

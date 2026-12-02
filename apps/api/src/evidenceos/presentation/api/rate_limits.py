@@ -1,9 +1,18 @@
-"""Authenticated API rate limits; untrusted client-supplied identity is ignored."""
+"""Authenticated API rate limits; untrusted client-supplied identity is ignored.
+
+High-cost routes (AI calls, PDF parsing) consume a separate, tighter quota in
+addition to the per-principal total quota. A route opts in explicitly with
+``dependencies=[high_cost()]``; nothing is inferred from the URL text or the
+HTTP method. Health probes are unmetered.
+"""
 
 import logging
 from typing import Annotated
 
 from fastapi import Depends, HTTPException, Request, status
+from fastapi.dependencies.models import Dependant
+from fastapi.params import Depends as DependsParam
+from fastapi.routing import APIRoute
 
 from evidenceos.domain.entities.access import Principal
 from evidenceos.domain.ports.rate_limits import RateLimitStore
@@ -12,19 +21,43 @@ from evidenceos.presentation.api.security import validate_service_credential
 
 logger = logging.getLogger(__name__)
 
-# High-cost routes warrant a separate tighter quota, in addition to the
-# per-principal total-request quota. Keep health probes unmetered.
-HIGH_COST_SUFFIXES = (
-    "/evidence/assess",
-    "/documents/retrieve-passages",
-    "/literature/analyze-pdf",
-    "/semantic-gaps",
-    "/methodology-review",
-)
+
+class _HighCostMarker:
+    """No-op dependency whose presence marks a route as high cost."""
+
+    def __repr__(self) -> str:
+        return "high_cost()"
+
+    async def __call__(self) -> None:
+        return None
 
 
-def is_high_cost_request(method: str, path: str) -> bool:
-    return method in {"POST", "PUT"} and path.endswith(HIGH_COST_SUFFIXES)
+_HIGH_COST = _HighCostMarker()
+
+
+def high_cost() -> DependsParam:
+    """Declare that a route consumes the tighter high-cost quota."""
+    return DependsParam(_HIGH_COST)
+
+
+def _declares_high_cost(dependant: Dependant) -> bool:
+    return any(sub.call is _HIGH_COST or _declares_high_cost(sub) for sub in dependant.dependencies)
+
+
+def is_high_cost_route(route: APIRoute) -> bool:
+    return _declares_high_cost(route.dependant)
+
+
+def is_high_cost_request(request: Request) -> bool:
+    route = request.scope.get("route")
+    if not isinstance(route, APIRoute):
+        # Unknown routing state: charge the stricter quota rather than none.
+        logger.error(
+            "security.rate_limit_route_unresolved request_id=%s",
+            getattr(request.state, "request_id", "unknown"),
+        )
+        return True
+    return is_high_cost_route(route)
 
 
 async def enforce_research_rate_limit(
@@ -40,7 +73,7 @@ async def enforce_research_rate_limit(
             principal.key,
             maximum=settings.rate_limit_requests_per_minute,
             expensive_maximum=settings.rate_limit_expensive_per_minute,
-            expensive=is_high_cost_request(request.method, request.url.path),
+            expensive=is_high_cost_request(request),
         )
     except Exception:  # noqa: BLE001 - storage errors must fail closed
         logger.error(
