@@ -5,8 +5,42 @@ from urllib.parse import quote
 
 import httpx
 
-from evidenceos.domain.entities.academic import CitationMetadata
-from evidenceos.domain.errors import AcademicProviderError
+from evidenceos.domain.entities.academic import CitationAuthor, CitationMetadata, normalize_doi
+from evidenceos.domain.errors import AcademicProviderError, InvalidDoi
+
+
+def _text(value: object) -> str | None:
+    if not isinstance(value, str):
+        return None
+    cleaned = " ".join(value.split())
+    return cleaned if cleaned and len(cleaned) <= 500 else None
+
+
+def _parse_authors(value: object) -> tuple[CitationAuthor, ...]:
+    # Do not silently drop an author and produce an incomplete ordered byline.
+    if not isinstance(value, list) or len(value) > 1000:
+        return ()
+    authors: list[CitationAuthor] = []
+    for item in value:
+        if not isinstance(item, dict):
+            return ()
+        given = _text(item.get("given"))
+        family = _text(item.get("family"))
+        literal = _text(item.get("name"))
+        if literal:
+            if given or family:
+                return ()
+        elif not family:
+            return ()
+        authors.append(
+            CitationAuthor(
+                given_name=given,
+                family_name=family,
+                literal_name=literal,
+                orcid=_text(item.get("ORCID")),
+            )
+        )
+    return tuple(authors)
 
 
 class CrossrefCitationAdapter:
@@ -46,11 +80,18 @@ class CrossrefCitationAdapter:
                     value = parts[0][0]
                     if isinstance(value, int) and not isinstance(value, bool):
                         year = value
+            reported_doi = item.get("DOI")
+            authors: tuple[CitationAuthor, ...] = ()
+            if reported_doi is not None:
+                if not isinstance(reported_doi, str) or normalize_doi(reported_doi) != doi:
+                    raise ValueError("Crossref DOI mismatch")
+                authors = _parse_authors(item.get("author"))
             return CitationMetadata(
                 doi=doi,
                 title=titles[0].strip(),
                 publication_year=year,
                 source_url=f"https://doi.org/{doi}",
+                authors=authors,
             )
-        except (httpx.HTTPError, ValueError, TypeError, KeyError) as exc:
+        except (httpx.HTTPError, ValueError, TypeError, KeyError, InvalidDoi) as exc:
             raise AcademicProviderError("Crossref lookup temporarily unavailable") from exc
