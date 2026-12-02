@@ -52,6 +52,10 @@ from evidenceos.presentation.api.routes.quality import router as quality_router
 from evidenceos.presentation.api.routes.semantic import router as semantic_router
 from evidenceos.presentation.api.routes.workspace import router as workspace_router
 
+# Must equal the set of HTTP methods the API routes use (pinned by a test),
+# so a browser client on an allowed origin can call every endpoint.
+CORS_ALLOWED_METHODS = ("GET", "POST", "PUT", "DELETE")
+
 
 class RequestIdMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
@@ -121,7 +125,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             CORSMiddleware,
             allow_origins=config.cors_origins,
             allow_credentials=False,
-            allow_methods=["GET", "POST", "PUT"],
+            allow_methods=list(CORS_ALLOWED_METHODS),
             allow_headers=["Content-Type", "Authorization"],
         )
 
