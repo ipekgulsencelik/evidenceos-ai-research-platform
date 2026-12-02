@@ -52,3 +52,47 @@ test("does not invent missing fields and flags omissions", () => {
   assert.match(result.text, /Example Journal\. https:/);
   assert.ok(result.warnings.some(w => w.includes("unavailable")));
 });
+test("joined initials keep every letter; hyphenated names keep the hyphen", () => {
+  const authors: CitationAuthor[] = [
+    { given_name: "J.A.", family_name: "Smith", literal_name: null, orcid: null },
+    { given_name: "J. R. R.", family_name: "Tolkien", literal_name: null, orcid: null },
+    { given_name: "Jean-Paul", family_name: "Sartre", literal_name: null, orcid: null },
+  ];
+  const apa = previewJournalCitation(work, {...check, crossref_authors: authors}, "apa7");
+  assert.ok(apa.ok);
+  assert.match(apa.text, /^Smith, J\. A\., Tolkien, J\. R\. R\., & Sartre, J\.-P\. \(2025\)/);
+  const vancouver = previewJournalCitation(work, {...check, crossref_authors: authors}, "vancouver");
+  assert.ok(vancouver.ok);
+  assert.match(vancouver.text, /^Smith JA, Tolkien JR, Sartre JP\. /);
+});
+test("provider markup and entities never reach the draft", () => {
+  const marked = "Growth of <i>Escherichia coli</i> in H<sub>2</sub>O &amp; <jats:italic>yeast</jats:italic>";
+  const withMarkup = {...work, title: marked, journal: "Cells &amp; Tissues"};
+  const both = previewJournalCitation(withMarkup, {...check, metadata: {...check.metadata!, title: marked}}, "apa7");
+  assert.ok(both.ok);
+  assert.match(both.text, /\. Growth of Escherichia coli in H2O & yeast\. Cells & Tissues, 12\(2\)/);
+  assert.ok(!/[<>]|&amp;/.test(both.text));
+  // Markup on one side only is still the same title.
+  const oneSide = previewJournalCitation(withMarkup,
+    {...check, metadata: {...check.metadata!, title: "Growth of Escherichia coli in H2O & yeast"}}, "vancouver");
+  assert.ok(oneSide.ok);
+  assert.match(oneSide.text, /Growth of Escherichia coli in H2O & yeast\./);
+});
+test("a literal comparison sign in a title is kept, not taken for markup", () => {
+  const title = "Outcomes when x < 5 and y > 3";
+  const result = previewJournalCitation({...work, title}, {...check, metadata: {...check.metadata!, title}}, "apa7");
+  assert.ok(result.ok);
+  assert.match(result.text, /Outcomes when x < 5 and y > 3\./);
+});
+test("a last page alone is not printed as the article's page", () => {
+  const result = previewJournalCitation({...work, first_page: null, last_page: "15"}, check, "apa7");
+  assert.ok(result.ok);
+  assert.match(result.text, /Example Journal, 12\(2\)\. https:/);
+  assert.ok(result.warnings.some(w => w.includes("unavailable")));
+  const vancouver = previewJournalCitation({...work, first_page: null, last_page: "15"}, check, "vancouver");
+  assert.ok(vancouver.ok);
+  assert.match(vancouver.text, /2025;12\(2\)\. doi:/);
+  const single = previewJournalCitation({...work, first_page: "e123", last_page: null}, check, "apa7");
+  assert.ok(single.ok);
+  assert.match(single.text, /12\(2\), e123\. https:/);
+});

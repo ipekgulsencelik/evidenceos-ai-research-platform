@@ -8,7 +8,27 @@ export type JournalCitationPreview =
 
 const clean = (s: string | null | undefined): string =>
   (s ?? "").replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, " ").replace(/\s+/g, " ").trim();
-const normalizedTitle = (s: string): string => clean(s).toLowerCase();
+// Inline markup that providers embed in titles (HTML, JATS, MathML). Only these
+// known tags are removed, so a literal "<" in a title such as "x < 5" survives.
+const INLINE_MARKUP =
+  /<\/?(?:(?:mml|jats):[a-z][a-z0-9-]*|i|b|em|strong|sup|sub|scp|sc|u|span|italic|bold|small|math)(?:\s[^<>]*)?\/?>/gi;
+const NAMED_ENTITIES: Readonly<Record<string, string>> = {
+  amp: "&", lt: "<", gt: ">", quot: "\"", apos: "'", nbsp: " ",
+};
+function decodeEntities(s: string): string {
+  return s.replace(/&(?:#(\d{1,7})|#x([0-9a-f]{1,6})|([a-z]+));/gi, (match, dec, hex, named) => {
+    if (named) {
+      const key = String(named).toLowerCase();
+      return Object.prototype.hasOwnProperty.call(NAMED_ENTITIES, key) ? NAMED_ENTITIES[key] : match;
+    }
+    const code = dec ? Number(dec) : parseInt(hex, 16);
+    return code > 0 && code <= 0x10ffff && (code < 0xd800 || code > 0xdfff) ? String.fromCodePoint(code) : match;
+  });
+}
+/** Provider title or journal as plain text: markup removed, entities decoded. */
+const plainText = (s: string | null | undefined): string =>
+  clean(decodeEntities(clean(s).replace(INLINE_MARKUP, "")));
+const normalizedTitle = (s: string): string => plainText(s).toLowerCase();
 function doiOf(s: string | null): string | null {
   const doi = clean(s).replace(/^https?:\/\/(?:dx\.)?doi\.org\//i, "").replace(/^doi:\s*/i, "").toLowerCase();
   return /^10\.\d{4,9}\/[!-~]+$/.test(doi) && doi.length <= 255 ? doi : null;
@@ -18,10 +38,14 @@ function period(s: string): string {
 }
 function initials(given: string, dotted: boolean): string {
   // Preserve hyphenated given names. Do not infer names from display strings.
-  return given.split(/\s+/).filter(Boolean).map(word => word.split("-").map(part => {
-    const letter = Array.from(part).find(c => /\p{L}/u.test(c));
+  // Joined initials ("J.A.") are split on dots, so each letter is kept.
+  const initial = (segment: string): string => {
+    const letter = Array.from(segment).find(c => /\p{L}/u.test(c));
     return letter ? letter.toUpperCase() + (dotted ? "." : "") : "";
-  }).filter(Boolean).join(dotted ? "-" : "")).filter(Boolean).join(dotted ? " " : "");
+  };
+  return given.split(/\s+/).filter(Boolean).map(word => word.split("-").map(part =>
+    part.split(".").map(initial).filter(Boolean).join(dotted ? " " : ""),
+  ).filter(Boolean).join(dotted ? "-" : "")).filter(Boolean).join(dotted ? " " : "");
 }
 interface JournalRecord {
   authors: readonly CitationAuthor[];
@@ -72,7 +96,7 @@ export function previewJournalCitation(work: AcademicWork, check: CitationCheck,
     clean(a.literal_name) ? Boolean(clean(a.given_name) || clean(a.family_name)) : !clean(a.family_name))) {
     return { ok: false, reason: "Structured Crossref authors are unavailable. Do not guess surnames." };
   }
-  const journal = clean(work.journal);
+  const journal = plainText(work.journal);
   if (work.publication_type !== "article" || !journal) return { ok: false, reason: "Only source-reported journal articles are supported." };
   const year = work.publication_year;
   if (year === null || !Number.isInteger(year) || year < 1 || year > 9999 ||
@@ -81,7 +105,8 @@ export function previewJournalCitation(work: AcademicWork, check: CitationCheck,
   }
   const volume = clean(work.volume), issue = clean(work.issue);
   const first = clean(work.first_page), last = clean(work.last_page);
-  const pages = first && last && first !== last ? first + (style === "apa7" ? "–" : "-") + last : first || last;
+  // A last page alone is not the article's page; omit it and warn below.
+  const pages = !first ? "" : last && last !== first ? first + (style === "apa7" ? "–" : "-") + last : first;
   const warnings = [
     "Draft only: check the original publication, author spelling, title capitalization, and required style.",
     style === "apa7" ? "Plain text: apply italics to journal and volume and a hanging indent."
@@ -90,5 +115,5 @@ export function previewJournalCitation(work: AcademicWork, check: CitationCheck,
   if (!volume || !issue || !pages) warnings.push("Some volume, issue, or page fields are unavailable; check whether they apply.");
   if (metadata.publication_year === null) warnings.push("Crossref did not supply a publication year.");
   if (authors.some(a => !clean(a.literal_name) && !clean(a.given_name))) warnings.push("At least one author has a family name only.");
-  return { ok: true, text: strategies[style]({ authors, title: clean(work.title), journal, year, volume, issue, pages, doi }), warnings };
+  return { ok: true, text: strategies[style]({ authors, title: plainText(work.title), journal, year, volume, issue, pages, doi }), warnings };
 }
