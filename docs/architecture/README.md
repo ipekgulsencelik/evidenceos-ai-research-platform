@@ -36,3 +36,5 @@ Text exports separate pure artifact preparation (`citation-download.ts`) from br
 The pure citation collection module validates each candidate with both journal draft strategies, returns immutable add/remove results, and separates style-specific draft ordering from browser delivery. React owns session-only state; the shared download artifact boundary enforces the byte ceiling.
 
 Journal formatters produce typed semantic text spans; plain-text references are derived from the same spans. Collection entries preserve spans for each style. React renders text nodes; the independent HTML artifact renderer escapes all dynamic content and reuses the bounded UTF-8 download adapter.
+
+The saved citation identity foundation separates domain entity, repository port, server-side verification use case and PostgreSQL adapter. See [persistence foundation](../persistent-citation-library.md). HTTP authorization/composition and frontend integration are not yet implemented.
