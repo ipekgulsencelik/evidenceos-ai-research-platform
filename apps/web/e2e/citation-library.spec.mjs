@@ -50,7 +50,7 @@ test("save, reload, project isolation, eight browser downloads and delete", asyn
     expect(bytes.length).toBeGreaterThan(0);
     expect(bytes.length).toBeLessThanOrEqual(4 * 1024 * 1024);
     if (extension === ".docx") {
-      const result = spawnSync(process.env.PYTHON || "python", ["e2e/validate-citation-docx.py", path, format], { encoding: "utf8" });
+      const result = spawnSync(process.env.PYTHON || "python3", ["e2e/validate-citation-docx.py", path, format], { encoding: "utf8" });
       expect(result.status, result.stderr || String(result.error || "")).toBe(0);
     } else {
       const text = bytes.toString("utf8");

@@ -1,4 +1,8 @@
-"""Independent standard-library ZIP and XML parsing of synthetic browser downloads."""
+"""Independent standard-library ZIP and XML parsing of synthetic browser downloads.
+
+Checks use explicit failures rather than `assert`, so they still run when
+Python is started with -O or PYTHONOPTIMIZE is set.
+"""
 import sys
 import xml.etree.ElementTree as ET
 import zipfile
@@ -9,21 +13,28 @@ expected = {
     "word/_rels/document.xml.rels", "word/numbering.xml",
 }
 
+
+def check(condition: object, message: str) -> None:
+    if not condition:
+        sys.exit("DOCX validation failed: " + message)
+
+
 with zipfile.ZipFile(sys.argv[1]) as archive:
-    assert set(archive.namelist()) == expected
-    assert len(archive.namelist()) == len(expected)
-    assert archive.testzip() is None
+    check(set(archive.namelist()) == expected, "unexpected package parts " + repr(archive.namelist()))
+    check(len(archive.namelist()) == len(expected), "duplicate package parts")
+    check(archive.testzip() is None, "CRC mismatch")
     roots = {name: ET.fromstring(archive.read(name)) for name in expected}
-    for root in roots.values():
-        assert all(node.get("TargetMode") != "External" for node in root.iter())
+    for name, root in roots.items():
+        check(all(node.get("TargetMode") != "External" for node in root.iter()),
+              "external relationship in " + name)
     document = roots["word/document.xml"]
     text = "".join(node.text or "" for node in document.findall(".//w:t", W))
-    assert "Synthetic browser acceptance study" in text
-    assert "10.1234/synthetic-acceptance" in text
-    assert document.findall(".//w:ind", W)
+    check("Synthetic browser acceptance study" in text, "title missing")
+    check("10.1234/synthetic-acceptance" in text, "DOI missing")
+    check(document.findall(".//w:ind", W), "hanging indent missing")
     if sys.argv[2] == "apa7-docx":
-        assert document.findall(".//w:i", W)
-        assert not document.findall(".//w:numPr", W)
+        check(document.findall(".//w:i", W), "APA italics missing")
+        check(not document.findall(".//w:numPr", W), "APA must not be numbered")
     else:
-        assert document.findall(".//w:numPr", W)
-        assert roots["word/numbering.xml"].findall(".//w:numFmt", W)
+        check(document.findall(".//w:numPr", W), "Vancouver numbering missing")
+        check(roots["word/numbering.xml"].findall(".//w:numFmt", W), "numbering format missing")

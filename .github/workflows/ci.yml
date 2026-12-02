@@ -129,8 +129,7 @@ jobs:
           EVIDENCEOS_REDIS_TEST_URL: redis://127.0.0.1:6379
       - name: Build Next.js application
         run: npm run build
-      - name: Install ephemeral pinned browser test runner
-        run: npm install --no-save --package-lock=false --no-audit --no-fund @playwright/test@1.56.1
+      # @playwright/test is a locked devDependency, installed and audited by npm ci above.
       - name: Install Chromium for synthetic browser acceptance
         run: npx playwright install --with-deps chromium
       - name: Citation library browser acceptance (synthetic loopback backend)
