@@ -4,7 +4,8 @@ import { useState } from "react";
 import { orderCitations, COLLECTION_LIMIT, type CitationEntry } from "@/lib/citation-collection";
 import type { JournalCitationStyle } from "@/lib/journal-citation";
 import { collectionArtifact } from "@/lib/citation-download";
-import { downloadTextArtifact } from "@/lib/browser-download";
+import { downloadTextArtifact, downloadDocxArtifact } from "@/lib/browser-download";
+import { docxCollectionArtifact } from "@/lib/docx-citation";
 import { richCollectionArtifact } from "@/lib/rich-citation";
 
 export function CitationCollectionPanel({ entries, onRemove, onClear }: {
@@ -20,6 +21,11 @@ export function CitationCollectionPanel({ entries, onRemove, onClear }: {
     try { downloadTextArtifact(html ? richCollectionArtifact(entries, style) : collectionArtifact(entries, style)); }
     catch { setError("Reference list download could not be completed."); }
   }
+  function downloadWord() {
+    setError(null);
+    try { downloadDocxArtifact(docxCollectionArtifact(entries, style)); }
+    catch { setError("Word reference draft download could not be completed."); }
+  }
   return (
     <section className="card panel-pad" aria-label="Reference draft collection" style={{ marginTop: 12, marginBottom: 12 }}>
       <h3 className="small-title">Reference draft collection ({entries.length}/{COLLECTION_LIMIT})</h3>
@@ -34,7 +40,7 @@ export function CitationCollectionPanel({ entries, onRemove, onClear }: {
       <p className="small-sub">{style === "apa7" ? "Approximate alphabetical order. Review same-author/year suffixes and author ordering." : "Numbered by addition order. Check the order of first citation in your manuscript."}</p>
       {!entries.length ? <p>No references added.</p> : (
         <>
-          <ol style={{ paddingLeft: 20 }}>
+          <ol style={{ paddingLeft: 20, listStyleType: style === "apa7" ? "none" : "decimal" }}>
             {ordered.map(entry => <li key={entry.doi} style={{ marginBottom: 12 }}>
               <p style={{ marginLeft: "0.5in", textIndent: "-0.5in", lineHeight: 2 }}>{entry.spans[style].map((span, index) => span.italic ? <em key={index}>{span.text}</em> : <span key={index}>{span.text}</span>)}</p>
               <button type="button" className="link-btn" aria-label={"Remove " + entry.title} onClick={() => { setError(null); onRemove(entry.doi); }}>Remove</button>
@@ -42,6 +48,7 @@ export function CitationCollectionPanel({ entries, onRemove, onClear }: {
           </ol>
           <button type="button" className="primary-btn" onClick={() => download(false)}>Download reference list draft (.txt)</button>
           <button type="button" className="link-btn" onClick={() => download(true)}>Download formatted list (.html)</button>
+          <button type="button" className="link-btn" onClick={downloadWord}>Download Word draft (.docx)</button>
           <button type="button" className="link-btn" onClick={() => { setError(null); onClear(); }}>Clear collection</button>
         </>
       )}
