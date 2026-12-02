@@ -147,3 +147,22 @@ class QualityReviewRow(Base):
     checked_original: Mapped[bool] = mapped_column(nullable=False)
     note: Mapped[str] = mapped_column(String(1000), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class SavedCitationRow(Base):
+    __tablename__ = "saved_citations"
+    __table_args__ = (
+        Index("ix_saved_citations_project_verified", "project_id", "verified_at", "doi"),
+        CheckConstraint("publication_year BETWEEN 1 AND 9999", name="ck_saved_citations_year"),
+    )
+
+    project_id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("research_projects.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    doi: Mapped[str] = mapped_column(String(255), primary_key=True)
+    title: Mapped[str] = mapped_column(String(500), nullable=False)
+    publication_year: Mapped[int | None] = mapped_column(nullable=True)
+    authors: Mapped[list[dict[str, str | None]]] = mapped_column(JSON, nullable=False)
+    verified_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
