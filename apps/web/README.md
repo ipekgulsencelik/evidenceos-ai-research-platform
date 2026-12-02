@@ -78,3 +78,5 @@ Formatted HTML drafts can be downloaded for single references and collections. A
 The Persistent citation library panel saves verified bibliographic identities to a selected academic project. It is distinct from the temporary APA/Vancouver collection. The existing backend roles are authoritative; the browser gateway checks project/DOI response consistency. Browser acceptance and persistent styled export remain pending.
 
 The persistent citation panel displays source-reported journal, publication type, volume, issue, page string and article number when available. Legacy/missing metadata remains absent; no guessed values or automatic refresh.
+
+Persistent citation export: explicitly select up to 25 saved project records for APA 7/Vancouver TXT or HTML drafts, BibTeX or RIS. Existing formatter strategies and bounded downloads are reused. Incomplete records are rejected for styled export rather than silently omitted; generic machine exports remain available. Actual browser downloads and reference-manager import acceptance remain pending.
