@@ -52,10 +52,9 @@ jobs:
           node-version: "22"
           cache: npm
           cache-dependency-path: apps/web/package-lock.json
-      - name: Install pinned application and ephemeral browser test dependencies
-        run: |
-          npm ci --no-audit --no-fund
-          npm install --no-save --package-lock=false --no-audit --no-fund @playwright/test@1.56.1
+      # @playwright/test is a locked devDependency; npm ci installs exactly the lockfile.
+      - name: Install locked application and browser test dependencies
+        run: npm ci --no-audit --no-fund
       - name: Install Chromium with dependencies
         run: npx playwright install --with-deps chromium
       - name: Verify OIDC flow with two real provider accounts

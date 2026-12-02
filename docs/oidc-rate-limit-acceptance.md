@@ -34,15 +34,19 @@ browser immediately exercises the BFF and Redis quota before the new
 cookie expires. Prior use of the same test identity in the preceding
 minute may reduce the number of successful `200` responses.
 
-If Playwright is missing in `apps/web`, install the locally tested version
-there before launching the script:
+`@playwright/test` is a locked devDependency of `apps/web` (currently
+1.56.1), so `npm ci` installs it; the script runs it with `npx --no-install`.
+Install the matching Chromium once before launching the script:
 
 ```powershell
 cd apps/web
-npm install --no-save --package-lock=false @playwright/test@1.60.0
+npm ci
 npx playwright install chromium
 cd ../..
 ```
+
+This guide previously installed 1.60.0 ad hoc. The scenario loads under the
+locked 1.56.1, but has not yet been re-run against the staging stack with it.
 
 The manual Chrome Console loop remains an optional debugging method, but
 an expired or idle-timed-out session cannot demonstrate rate limiting. Do not interpret ten

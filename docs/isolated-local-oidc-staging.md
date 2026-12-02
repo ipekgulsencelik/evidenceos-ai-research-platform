@@ -121,12 +121,12 @@ OWNER. Use the other test user to verify member access.
 
 ## 5. Run the two-user browser E2E suite
 
-One-time Playwright installation in the new branch (after `npm ci`):
+One-time Playwright setup in the new branch (`npm ci` installs the locked
+`@playwright/test` devDependency; only the browser is downloaded separately):
 
 ```powershell
 cd apps/web
 npm ci
-npm install --no-save --package-lock=false @playwright/test@1.56.1
 npx playwright install chromium
 cd ../..
 ```
