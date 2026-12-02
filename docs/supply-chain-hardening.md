@@ -30,7 +30,9 @@ container images only digest refreshes and patch releases of the pinned tag.
 Dependabot reads Docker tags as versions (`3.12-slim` -> `3.15-slim` is a
 "minor" bump), so major and minor image updates are ignored; changing the
 Python, Node, uv, PostgreSQL or Redis version is a deliberate change with its
-own compatibility or data-migration plan. Image references embedded in
+own compatibility or data-migration plan. CI installs the same uv version as the API image (`setup-uv` `version`), and
+the `quality` job fails if it differs from `apps/api/Dockerfile`; Dependabot
+bumps the Dockerfile only, so update both CI jobs in the same PR. Image references embedded in
 workflow `run:` steps and scripts are not covered by Dependabot and must be
 updated together with the matching Compose/CI service pin. Pins were
 resolved from the upstream registries, not independently re-verified;
