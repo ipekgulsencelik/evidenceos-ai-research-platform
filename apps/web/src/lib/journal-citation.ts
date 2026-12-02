@@ -1,5 +1,6 @@
 /** Journal-only reference drafts; not a full APA/NLM conformance engine. */
 import type { AcademicWork, CitationAuthor, CitationCheck } from "./academic";
+import type { SavedCitation } from "./saved-citations";
 
 export type JournalCitationStyle = "apa7" | "vancouver";
 export interface CitationSpan {
@@ -151,5 +152,35 @@ export function previewJournalCitation(work: AcademicWork, check: CitationCheck,
   const spans = strategies[style]({
     authors, title: plainText(work.title), journal, year, volume, issue, pages, doi: displayDoi,
   });
+  return { ok: true, text: spans.map(span => span.text).join(""), spans, warnings };
+}
+
+
+/** Format a stored Crossref snapshot directly, without inventing a search result or verification response. */
+export function previewSavedJournalCitation(saved: SavedCitation, style: JournalCitationStyle): JournalCitationPreview {
+  if (!Object.prototype.hasOwnProperty.call(strategies, style)) return { ok: false, reason: "Unsupported citation style." };
+  const doi = bareDoi(saved.doi), journal = plainText(saved.journal), title = plainText(saved.title);
+  if (saved.publication_type !== "journal-article" || !journal || !title || !doi) {
+    return { ok: false, reason: "Stored journal article metadata is incomplete." };
+  }
+  const year = saved.publication_year;
+  if (year === null || !Number.isInteger(year) || year < 1 || year > 9999) return { ok: false, reason: "Publication year is unavailable." };
+  const authors = saved.authors;
+  if (!authors.length || authors.length > 1000 || authors.some(a =>
+    clean(a.literal_name) ? Boolean(clean(a.given_name) || clean(a.family_name)) : !clean(a.family_name))) {
+    return { ok: false, reason: "Structured authors are unavailable." };
+  }
+  const volume = clean(saved.volume), issue = clean(saved.issue);
+  const sourcePages = clean(saved.pages), article = clean(saved.article_number);
+  const pages = sourcePages || (article ? (style === "apa7" ? "Article " : "") + article : "");
+  const warnings = [
+    "Draft from stored Crossref metadata; review the original publication and current citation rules.",
+    style === "apa7" ? "Plain text: italicize the journal and volume; HTML includes these styles."
+      : "Full journal title and source-reported locator retained; check journal abbreviation and NLM rules.",
+  ];
+  if (!volume || !issue || !pages) warnings.push("Some volume, issue or locator fields are unavailable.");
+  if (sourcePages && article) warnings.push("Both pages and article number were reported; pages are used in this draft. Review the locator.");
+  if (authors.some(a => !clean(a.literal_name) && !clean(a.given_name))) warnings.push("At least one author has a family name only.");
+  const spans = strategies[style]({ authors, title, journal, year, volume, issue, pages, doi });
   return { ok: true, text: spans.map(span => span.text).join(""), spans, warnings };
 }

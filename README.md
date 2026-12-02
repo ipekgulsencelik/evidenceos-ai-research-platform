@@ -183,3 +183,5 @@ Deliverables and acceptance criteria: [master roadmap](docs/roadmap.md).
 Persistent citation library: [server-verified project citation snapshots](docs/persistent-citation-library.md) with project-scoped REST API; browser panel for saved identities, title/DOI/author filtering, and confirmed removal.
 
 Persistent citation library metadata (migration 0007): new source-matched Crossref snapshots retain publication type, journal, volume, issue, pages and article number when provided. Existing snapshots are unchanged; persistent styled export is pending.
+
+Persistent citation export: explicitly select up to 25 saved project records for APA 7/Vancouver TXT or HTML drafts, BibTeX or RIS. Existing formatter strategies and bounded downloads are reused. Incomplete records are rejected for styled export rather than silently omitted; generic machine exports remain available. Actual browser downloads and reference-manager import acceptance remain pending.

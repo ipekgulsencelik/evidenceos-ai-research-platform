@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
+import { SavedCitationExportPanel } from "@/components/saved-citation-export-panel";
 import { isResearchProject, type ResearchProject } from "@/lib/workspace";
 import { filterSavedCitations, isSavedCitation, isSavedCitationList, parseSavedCitationRequest, type SavedCitation } from "@/lib/saved-citations";
 
@@ -141,6 +142,7 @@ function ProjectCitations({ projectId, candidate }: { projectId: string; candida
               : <button className="link-btn" type="button" disabled={busy} aria-label={"Remove " + entry.title} onClick={() => setConfirmDoi(entry.doi)}>Remove</button>}
           </li>)}
         </ul>
+        {!busy && entries.length > 0 && <SavedCitationExportPanel key={entries.map(entry => entry.doi).join("\u001f")} projectId={projectId} entries={entries} />}
       </>}
     </div>
   );
