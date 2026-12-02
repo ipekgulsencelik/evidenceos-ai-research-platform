@@ -5,6 +5,7 @@ import { orderCitations, COLLECTION_LIMIT, type CitationEntry } from "@/lib/cita
 import type { JournalCitationStyle } from "@/lib/journal-citation";
 import { collectionArtifact } from "@/lib/citation-download";
 import { downloadTextArtifact } from "@/lib/browser-download";
+import { richCollectionArtifact } from "@/lib/rich-citation";
 
 export function CitationCollectionPanel({ entries, onRemove, onClear }: {
   entries: readonly CitationEntry[];
@@ -14,9 +15,9 @@ export function CitationCollectionPanel({ entries, onRemove, onClear }: {
   const [style, setStyle] = useState<JournalCitationStyle>("apa7");
   const [error, setError] = useState<string | null>(null);
   const ordered = orderCitations(entries, style);
-  function download() {
+  function download(html: boolean) {
     setError(null);
-    try { downloadTextArtifact(collectionArtifact(entries, style)); }
+    try { downloadTextArtifact(html ? richCollectionArtifact(entries, style) : collectionArtifact(entries, style)); }
     catch { setError("Reference list download could not be completed."); }
   }
   return (
@@ -35,11 +36,12 @@ export function CitationCollectionPanel({ entries, onRemove, onClear }: {
         <>
           <ol style={{ paddingLeft: 20 }}>
             {ordered.map(entry => <li key={entry.doi} style={{ marginBottom: 12 }}>
-              <p>{entry[style]}</p>
+              <p style={{ marginLeft: "0.5in", textIndent: "-0.5in", lineHeight: 2 }}>{entry.spans[style].map((span, index) => span.italic ? <em key={index}>{span.text}</em> : <span key={index}>{span.text}</span>)}</p>
               <button type="button" className="link-btn" aria-label={"Remove " + entry.title} onClick={() => { setError(null); onRemove(entry.doi); }}>Remove</button>
             </li>)}
           </ol>
-          <button type="button" className="primary-btn" onClick={download}>Download reference list draft (.txt)</button>
+          <button type="button" className="primary-btn" onClick={() => download(false)}>Download reference list draft (.txt)</button>
+          <button type="button" className="link-btn" onClick={() => download(true)}>Download formatted list (.html)</button>
           <button type="button" className="link-btn" onClick={() => { setError(null); onClear(); }}>Clear collection</button>
         </>
       )}
