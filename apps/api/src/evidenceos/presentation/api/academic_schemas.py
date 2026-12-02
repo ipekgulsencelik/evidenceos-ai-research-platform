@@ -5,6 +5,14 @@ from pydantic import BaseModel, ConfigDict, Field
 from evidenceos.domain.entities.academic import AcademicWork, CitationCheck, CitationStatus
 
 
+class AcademicAuthorResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    display_name: str
+    source_id: str | None = None
+    orcid: str | None = None
+
+
 class AcademicWorkResponse(BaseModel):
     source_id: str
     title: str
@@ -18,6 +26,7 @@ class AcademicWorkResponse(BaseModel):
     issue: str | None = None
     first_page: str | None = None
     last_page: str | None = None
+    author_details: list[AcademicAuthorResponse] = Field(default_factory=list)
 
     @classmethod
     def from_entity(cls, entity: AcademicWork) -> "AcademicWorkResponse":
@@ -34,6 +43,9 @@ class AcademicWorkResponse(BaseModel):
             issue=entity.issue,
             first_page=entity.first_page,
             last_page=entity.last_page,
+            author_details=[
+                AcademicAuthorResponse.model_validate(a) for a in entity.author_details
+            ],
         )
 
 

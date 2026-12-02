@@ -8,6 +8,13 @@ from evidenceos.domain.errors import InvalidDoi, InvalidSearchQuery
 
 
 @dataclass(frozen=True, slots=True)
+class AcademicAuthor:
+    display_name: str
+    source_id: str | None = None
+    orcid: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
 class AcademicWork:
     source_id: str
     title: str
@@ -21,6 +28,7 @@ class AcademicWork:
     issue: str | None = None
     first_page: str | None = None
     last_page: str | None = None
+    author_details: tuple[AcademicAuthor, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)

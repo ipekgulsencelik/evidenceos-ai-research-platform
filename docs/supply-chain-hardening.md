@@ -1,10 +1,10 @@
 # Supply-chain hardening — acceptance criteria
 
-Status: proposed, not implemented. No production release authorization.
+Status: partially implemented. No production release authorization.
 
 ## A1: Python dependency reproducibility
 
-Status: lockfile committed and enforced (`uv sync --locked`) in both Python CI jobs, `scripts/check.*` and the API Dockerfile. Pending: a green full CI run and recorded image builds for the lockfile commit.
+Status: lockfile committed and enforced (`uv sync --locked`) in both Python CI jobs, `scripts/check.*` and the API Dockerfile. The December 2 main baseline passed full CI, including locked installs and image builds; see [VERIFICATION.md](../VERIFICATION.md). Independent registry-origin and hash review remains pending.
 
 On a trusted machine with package registry access, run from apps/api:
 

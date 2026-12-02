@@ -24,3 +24,5 @@ A source quotation match establishes text presence, not scientific validity. PDF
 The repository has local/synthetic ingress, recovery and release checks, but real managed infrastructure, public TLS, live monitoring, recovery evidence, supply-chain attestations and independent security approval remain outstanding. See [production readiness](../production-readiness.md) and [ADR-0001](../adr/0001-modular-monolith.md).
 
 See the [five-phase master roadmap](../roadmap.md) and [bibliography export design](../bibliography-export.md).
+
+The bibliography export orchestration normalizes and deduplicates records once, then selects a typed format strategy from a registry. RIS and BibTeX serializers are independent functions; the React component does not implement serialization. Author identity metadata remains distinct from verified author name components.

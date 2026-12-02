@@ -16,7 +16,7 @@ Remaining: account lifecycle and administrative acceptance criteria; end-to-end 
 
 Implemented: PDF passage retrieval, consent-gated literature extraction, review matrix, research workspace and library, CSV export, source-limited methodology and quality review previews.
 
-Implemented: browser-local RIS/BibTeX partial metadata export (PR #58). Current increment: nullable publication type, journal, volume, issue and page metadata. Remaining: structured author names, APA 7/Vancouver, reference-manager import tests, OCR/hybrid retrieval where justified, scientifically evaluated claim support and reproducible research workflow acceptance. A matching quotation is not proof of a scientific claim.
+Implemented: browser-local RIS/BibTeX partial metadata export (PR #58). Implemented: nullable publication type, journal, volume, issue and page metadata (PR #59). Current increment: ordered source-reported author identity records and typed citation strategy registry. Remaining: authoritative given/family name enrichment, APA 7/Vancouver, reference-manager import tests, OCR/hybrid retrieval where justified, scientifically evaluated claim support and reproducible research workflow acceptance. A matching quotation is not proof of a scientific claim.
 
 [PDF intelligence](pdf-document-intelligence.md) · [Literature intelligence](scientific-literature-intelligence.md) · [Bibliography export](bibliography-export.md).
 
@@ -38,9 +38,9 @@ Existing precursor: source-limited semantic gap comparison. Planned: orchestrati
 
 **Deliverable:** A release evaluated against measurable pre-production acceptance criteria.
 
-Existing: OIDC/PKCE, project RBAC, access audit foundation, Redis rate limits, browser protections, request body guard, local ingress and synthetic recovery checks, CI quality gates and offline release preflight.
+Existing: OIDC/PKCE, project RBAC, access audit foundation, Redis rate limits, browser protections, request body guard, local ingress and synthetic recovery checks, CI quality gates and offline release preflight. Merged increments: locked Python installs (PR #61), explicit permissions and cost quotas (PRs #62/#64), bounded JWKS outage tolerance (PR #63), encrypted server-side token refresh and opt-in offline access/revocation/consent (PRs #65–67), per-route backend timeouts and isolated resource-capped PDF parsing (PRs #68–69), immutable CI action and image pins with the documented staging Keycloak exception, reviewed dependency updates and matching CI/image uv versions (PRs #71/#75/#77/#79).
 
-Remaining: locked Python dependencies, SBOM and signed provenance, real isolated staging, secret management, tenant isolation verification, encrypted managed backup/PITR, monitoring, resilience/load tests, independent security review and release approval.
+Remaining: SBOM and signed provenance, Python and image vulnerability scanning, real isolated staging, secret management, tenant isolation verification, encrypted managed backup/PITR, monitoring, resilience/load tests, independent security review and release approval.
 
 The detailed [production readiness checklist](production-readiness.md) and [supply-chain hardening gates](supply-chain-hardening.md) govern release decisions. Never infer public production readiness from local tests.
 

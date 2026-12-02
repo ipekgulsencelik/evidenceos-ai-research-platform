@@ -1,4 +1,10 @@
 /** Public API contracts. They mirror the existing FastAPI schemas, not provider payloads. */
+export interface AcademicAuthor {
+  display_name: string;
+  source_id: string | null;
+  orcid: string | null;
+}
+
 export interface AcademicWork {
   source_id: string;
   title: string;
@@ -12,6 +18,7 @@ export interface AcademicWork {
   issue?: string | null;
   first_page?: string | null;
   last_page?: string | null;
+  author_details?: AcademicAuthor[];
 }
 
 export type CitationStatus = "verified" | "title_mismatch" | "not_found_in_crossref";

@@ -248,3 +248,30 @@ def test_openalex_missing_or_malformed_bibliographic_metadata() -> None:
     assert work.issue is None
     assert work.first_page is None
     assert work.last_page is None
+
+
+def test_openalex_preserves_author_identity_without_guessing_names() -> None:
+    work = OpenAlexSearchAdapter._parse_work(
+        {
+            "id": "https://openalex.org/W4",
+            "title": "Example",
+            "authorships": [
+                {
+                    "author": {
+                        "display_name": "  Ada Example  ",
+                        "id": "https://openalex.org/A1",
+                        "orcid": "https://orcid.org/0000-0002-1825-0097",
+                    }
+                },
+                {"author": {"display_name": "Research Group", "orcid": 42}},
+                {"author": {"display_name": ""}},
+                None,
+            ],
+        }
+    )
+    assert work is not None
+    assert work.authors == ("Ada Example", "Research Group")
+    assert work.author_details[0].source_id == "https://openalex.org/A1"
+    assert work.author_details[0].orcid == "https://orcid.org/0000-0002-1825-0097"
+    assert work.author_details[1].orcid is None
+    assert len(work.author_details) == 2
