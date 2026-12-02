@@ -18,10 +18,21 @@ jobs:
       - name: Install uv
         uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
+          # Same uv as the API image (apps/api/Dockerfile); checked below.
+          version: "0.10.12"
           enable-cache: true
           cache-dependency-glob: |
             apps/api/pyproject.toml
             apps/api/uv.lock
+      - name: CI uses the same uv as the API image
+        run: |
+          image=$(sed -nE 's#^FROM ghcr\.io/astral-sh/uv:([0-9.]+)@.*#\1#p' Dockerfile)
+          actual=$(uv --version | awk '{print $2}')
+          if [ -z "$image" ] || [ "$image" != "$actual" ]; then
+            echo "::error::CI uv '$actual' differs from apps/api/Dockerfile uv '$image'; update setup-uv 'version' in both CI jobs together with the Dockerfile"
+            exit 1
+          fi
+          echo "uv $actual matches apps/api/Dockerfile"
       - name: Install Python
         run: uv python install 3.12
       - name: Sync locked dependencies
@@ -70,6 +81,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.10.12" # keep equal to the quality job and apps/api/Dockerfile
       - run: uv python install 3.12
       - run: uv sync --locked
       - name: Apply migration
