@@ -1,14 +1,14 @@
 """Server verification and immutable duplicate semantics."""
 
 from dataclasses import replace
-from uuid import UUID, uuid4
+from uuid import uuid4
 
 import pytest
 
 from evidenceos.application.use_cases.saved_citations import SaveVerifiedCitation
 from evidenceos.domain.entities.academic import CitationAuthor, CitationMetadata
-from evidenceos.domain.entities.saved_citation import SavedCitation
 from evidenceos.domain.errors import InvalidResearchWorkspace
+from tests.fakes import FakeSavedCitationRepository
 
 METADATA = CitationMetadata(
     "10.1234/test",
@@ -27,30 +27,9 @@ class Provider:
         return self.metadata
 
 
-class Repository:
-    def __init__(self) -> None:
-        self.items: dict[tuple[UUID, str], SavedCitation] = {}
-
-    async def add_if_absent(self, citation: SavedCitation) -> bool:
-        key = (citation.project_id, citation.doi)
-        if key in self.items:
-            return False
-        self.items[key] = citation
-        return True
-
-    async def get(self, project_id: UUID, doi: str) -> SavedCitation | None:
-        return self.items.get((project_id, doi))
-
-    async def list_for_project(self, project_id: UUID, *, limit: int = 25) -> list[SavedCitation]:
-        return [c for c in self.items.values() if c.project_id == project_id][:limit]
-
-    async def delete(self, project_id: UUID, doi: str) -> bool:
-        return self.items.pop((project_id, doi), None) is not None
-
-
 @pytest.mark.asyncio
 async def test_server_verification_and_project_scoped_duplicate() -> None:
-    repo = Repository()
+    repo = FakeSavedCitationRepository()
     provider = Provider()
     service = SaveVerifiedCitation(provider, repo)
     first, second = uuid4(), uuid4()
@@ -77,7 +56,7 @@ async def test_server_verification_and_project_scoped_duplicate() -> None:
     ],
 )
 async def test_rejects_invalid_source_metadata(metadata: CitationMetadata | None) -> None:
-    repo = Repository()
+    repo = FakeSavedCitationRepository()
     with pytest.raises(InvalidResearchWorkspace):
         await SaveVerifiedCitation(Provider(metadata), repo).execute(
             uuid4(), METADATA.doi, METADATA.title
@@ -88,7 +67,7 @@ async def test_rejects_invalid_source_metadata(metadata: CitationMetadata | None
 @pytest.mark.asyncio
 @pytest.mark.parametrize("title", ["", "Different title", "Example title.", "X" * 501])
 async def test_rejects_nonmatching_or_invalid_title(title: str) -> None:
-    repo = Repository()
+    repo = FakeSavedCitationRepository()
     with pytest.raises(InvalidResearchWorkspace):
         await SaveVerifiedCitation(Provider(), repo).execute(uuid4(), METADATA.doi, title)
     assert not repo.items

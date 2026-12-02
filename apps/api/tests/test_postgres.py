@@ -340,3 +340,46 @@ async def test_postgres_saved_citations_project_isolation_and_roundtrip() -> Non
                 await repo.list_for_project(second.id, limit=101)
     finally:
         await engine.dispose()
+
+
+@pytest.mark.integration
+@pytest.mark.asyncio
+async def test_postgres_citation_quota_and_unit_of_work() -> None:
+    from dataclasses import replace
+
+    from evidenceos.application.use_cases.saved_citations import ProjectCitationLibrary
+    from evidenceos.domain.errors import InvalidResearchWorkspace
+    from tests.test_saved_citations import METADATA, Provider
+
+    dsn = os.getenv("EVIDENCEOS_TEST_DATABASE_URL")
+    if not dsn:
+        pytest.skip("requires an explicit disposable PostgreSQL database")
+    engine = create_async_engine(dsn)
+    try:
+        sessions = async_sessionmaker(engine, expire_on_commit=False)
+
+        def factory() -> SqlAlchemyUnitOfWork:
+            return SqlAlchemyUnitOfWork(sessions)
+
+        project = await CreateProject(factory).execute(
+            CreateProjectCommand("Citation quota", ResearchDomain.ACADEMIC)
+        )
+        service = ProjectCitationLibrary(factory)
+        saved = await service.save(Provider(), project.id, METADATA.doi, METADATA.title)
+        async with factory() as uow:
+            for index in range(99):
+                assert await uow.saved_citations.add_if_absent(
+                    replace(saved, doi=f"10.1234/quota-{index}")
+                )
+            await uow.commit()
+        assert len(await service.list(project.id, limit=100)) == 100
+        assert await service.save(Provider(), project.id, METADATA.doi, METADATA.title) == saved
+        async with factory() as uow:
+            with pytest.raises(InvalidResearchWorkspace, match="limit reached"):
+                await uow.saved_citations.add_if_absent(replace(saved, doi="10.1234/overflow"))
+        await service.delete(project.id, saved.doi)
+        assert len(await service.list(project.id, limit=100)) == 99
+        await service.save(Provider(), project.id, METADATA.doi, METADATA.title)
+        assert len(await service.list(project.id, limit=100)) == 100
+    finally:
+        await engine.dispose()

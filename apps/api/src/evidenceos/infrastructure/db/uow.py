@@ -8,6 +8,7 @@ from evidenceos.domain.ports.access import AccessAuditRepository, MembershipRepo
 from evidenceos.domain.ports.library import LibraryRepository
 from evidenceos.domain.ports.quality import QualityReviewRepository
 from evidenceos.domain.ports.repositories import ProjectRepository
+from evidenceos.domain.ports.saved_citations import SavedCitationRepository
 from evidenceos.domain.ports.workspace import LiteratureRepository
 from evidenceos.infrastructure.db.repositories import (
     SqlAlchemyAccessAuditRepository,
@@ -17,6 +18,7 @@ from evidenceos.infrastructure.db.repositories import (
     SqlAlchemyProjectRepository,
     SqlAlchemyQualityReviewRepository,
 )
+from evidenceos.infrastructure.db.saved_citations import PostgresSavedCitationRepository
 
 
 class SqlAlchemyUnitOfWork:
@@ -29,6 +31,7 @@ class SqlAlchemyUnitOfWork:
         self._quality: SqlAlchemyQualityReviewRepository
         self._memberships: SqlAlchemyMembershipRepository
         self._access_audit: SqlAlchemyAccessAuditRepository
+        self._saved_citations: PostgresSavedCitationRepository
 
     @property
     def projects(self) -> ProjectRepository:
@@ -54,6 +57,10 @@ class SqlAlchemyUnitOfWork:
     def access_audit(self) -> AccessAuditRepository:
         return self._access_audit
 
+    @property
+    def saved_citations(self) -> SavedCitationRepository:
+        return self._saved_citations
+
     async def __aenter__(self) -> "SqlAlchemyUnitOfWork":
         self._session = self._session_factory()
         self._projects = SqlAlchemyProjectRepository(self._session)
@@ -62,6 +69,7 @@ class SqlAlchemyUnitOfWork:
         self._quality = SqlAlchemyQualityReviewRepository(self._session)
         self._memberships = SqlAlchemyMembershipRepository(self._session)
         self._access_audit = SqlAlchemyAccessAuditRepository(self._session)
+        self._saved_citations = PostgresSavedCitationRepository(self._session)
         return self
 
     async def __aexit__(
