@@ -32,3 +32,5 @@ Crossref author enrichment reuses the citation metadata provider port. The adapt
 The journal citation draft module is a pure TypeScript formatter with its own typed style registry. It gates formatting on consistent DOI/title and structured authors, independent of RIS/BibTeX. The browser panel consumes the explicitly selected work and last verification response; no new provider or persistence adapter is introduced.
 
 Text exports separate pure artifact preparation (`citation-download.ts`) from browser delivery (`browser-download.ts`). Both bibliography and journal draft panels use the same bounded UTF-8 contract and object URL cleanup adapter; there is no new backend dependency.
+
+The pure citation collection module validates each candidate with both journal draft strategies, returns immutable add/remove results, and separates style-specific draft ordering from browser delivery. React owns session-only state; the shared download artifact boundary enforces the byte ceiling.

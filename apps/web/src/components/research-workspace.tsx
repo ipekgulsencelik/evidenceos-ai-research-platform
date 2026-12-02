@@ -39,6 +39,8 @@ import {
 } from "@/lib/academic";
 import type { AcademicWork, CitationCheck } from "@/lib/academic";
 import { JournalCitationPreviewPanel } from "@/components/journal-citation-preview";
+import { CitationCollectionPanel } from "@/components/citation-collection-panel";
+import { addCitation, removeCitation, type CitationEntry } from "@/lib/citation-collection";
 
 type SearchState = "idle" | "loading" | "success" | "error";
 type VerifyState = "idle" | "loading" | "success" | "error";
@@ -152,6 +154,8 @@ export function ResearchWorkspace() {
   const [expectedTitle, setExpectedTitle] = useState("");
   const [check, setCheck] = useState<CitationCheck | null>(null);
   const [citationWork, setCitationWork] = useState<AcademicWork | null>(null);
+  const [collection, setCollection] = useState<readonly CitationEntry[]>([]);
+  const [collectionMessage, setCollectionMessage] = useState("");
   const [verifyState, setVerifyState] = useState<VerifyState>("idle");
   const [verifyError, setVerifyError] = useState<string | null>(null);
   const searchController = useRef<AbortController | null>(null);
@@ -227,6 +231,14 @@ export function ResearchWorkspace() {
     document.getElementById("citation-verification")?.scrollIntoView({ behavior: "smooth", block: "center" });
   }
 
+  function addToCollection() {
+    if (!citationWork || !check || verifyState !== "success") return;
+    const result = addCitation(collection, citationWork, check);
+    if (!result.ok) { setCollectionMessage(result.reason); return; }
+    setCollection(result.entries);
+    setCollectionMessage("Reference draft added to collection.");
+  }
+
   const doiCount = works.filter((work) => Boolean(work.doi)).length;
   return (
     <div className="layout-shell">
@@ -269,16 +281,18 @@ export function ResearchWorkspace() {
                 <p className="small-sub">Cross-check a DOI and optionally match the article title against Crossref metadata.</p>
                 <form onSubmit={verifyCitation}>
                   <label htmlFor="doi" className="field-label">Digital Object Identifier</label>
-                  <input className="field" id="doi" placeholder="10.1016/j.jadohealth.2020..." value={doi} maxLength={300} onChange={(e) => { setDoi(e.target.value); setCheck(null); }} required />
+                  <input className="field" id="doi" placeholder="10.1016/j.jadohealth.2020..." value={doi} maxLength={300} onChange={(e) => { verifyController.current?.abort(); setDoi(e.target.value); setCheck(null); setVerifyState("idle"); setVerifyError(null); setCollectionMessage(""); }} required />
                   <label htmlFor="expected-title" className="field-label">Expected title <span style={{ fontWeight: 400, color: "#9cabb1" }}>(optional)</span></label>
-                  <input className="field" id="expected-title" placeholder="Article title to compare" value={expectedTitle} maxLength={500} onChange={(e) => { setExpectedTitle(e.target.value); setCheck(null); }} />
+                  <input className="field" id="expected-title" placeholder="Article title to compare" value={expectedTitle} maxLength={500} onChange={(e) => { verifyController.current?.abort(); setExpectedTitle(e.target.value); setCheck(null); setVerifyState("idle"); setVerifyError(null); setCollectionMessage(""); }} />
                   <button className="primary-btn" type="submit" disabled={verifyState === "loading"} style={{ width: "100%", marginTop: 19 }}>{verifyState === "loading" ? <LoaderCircle size={16} className="spinner" /> : <ShieldCheck size={16} />}{verifyState === "loading" ? "Checking DOI…" : "Verify citation"}<ArrowRight size={15} /></button>
                 </form>
                 {verifyError && <div role="alert" className="alert"><CircleAlert size={16} style={{ flexShrink: 0 }} />{verifyError}</div>}
                 {verifyState === "success" && check && <VerificationResult check={check} />}
-                {verifyState === "success" && check && citationWork && <JournalCitationPreviewPanel work={citationWork} check={check} />}
+                {verifyState === "success" && check && citationWork && <JournalCitationPreviewPanel work={citationWork} check={check} onAdd={addToCollection} />}
+                {collectionMessage && <p role="status">{collectionMessage}</p>}
                 <p className="hint-line" style={{ lineHeight: 1.65, alignItems: "flex-start" }}><LockKeyhole size={12} style={{ flexShrink: 0, marginTop: 3 }} />Metadata verification does not establish that a publication supports a scientific claim.</p>
               </section>
+              <CitationCollectionPanel entries={collection} onRemove={id => { setCollection(prev => removeCitation(prev, id)); setCollectionMessage(""); }} onClear={() => { setCollection([]); setCollectionMessage(""); }} />
               <div className="info-panel"><div className="info-heading"><Sparkles size={16} /> An evidence-first workflow</div><p>Every paper links to its source. DOI matches are checked with Crossref; deeper claim verification and legal research are planned for future releases.</p></div>
               <div style={{ display: "flex", gap: 7, alignItems: "center", color: "#92a3aa", fontSize: 11, padding: "23px 6px" }}><ArrowDownRight size={14} /> Built for transparent academic discovery</div>
             </aside>

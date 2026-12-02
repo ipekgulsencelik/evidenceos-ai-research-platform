@@ -1,4 +1,5 @@
 /** Pure artifact contracts; no DOM, provider requests or filesystem access. */
+import { renderCitationCollection, type CitationEntry } from "./citation-collection";
 import type { BibliographyFormat } from "./bibliography";
 import type { JournalCitationPreview, JournalCitationStyle } from "./journal-citation";
 
@@ -26,4 +27,8 @@ export function journalDraftArtifact(preview: JournalCitationPreview, style: Jou
   const text = "REFERENCE DRAFT — MANUAL REVIEW REQUIRED\n\n" + preview.text +
     "\n\nReview notes:\n" + preview.warnings.map(warning => "- " + warning).join("\n") + "\n";
   return artifact("evidenceos-" + style + "-citation-draft.txt", text);
+}
+
+export function collectionArtifact(entries: readonly CitationEntry[], style: JournalCitationStyle): TextDownloadArtifact {
+  return artifact("evidenceos-" + style + "-reference-list-draft.txt", renderCitationCollection(entries, style));
 }
