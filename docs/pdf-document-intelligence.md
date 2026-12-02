@@ -57,8 +57,10 @@ Open http://localhost:3001 and use PDF import in AI-assisted claim assessment.
 
     200: title, sha256, page_count, text_page_count,
          passages [{source_id, title, locator, passage, matched_terms, lexical_score}], caveat
-    413: size/complexity limits exceeded
-    422: invalid, encrypted, scanned/textless PDF or invalid claim
+    413: size/complexity limits exceeded (including pypdf's internal limits)
+    422: invalid, encrypted, scanned/textless PDF, invalid claim, or the PDF
+         could not be parsed within the time or memory budget
+    503: all parser slots busy (Retry-After: 5)
 
 No original document text or uploaded binary is stored as part of retrieval.
 
@@ -67,11 +69,35 @@ No original document text or uploaded binary is stored as part of retrieval.
 - domain/entities/document.py: immutable typed document and result objects
 - domain/ports/document.py: extraction protocol
 - infrastructure/providers/pypdf_document.py: local bounded PDF adapter
+- infrastructure/providers/isolated_pdf.py: runs that adapter in a killable,
+  memory-capped child process (see "Parser isolation")
 - application/use_cases/document.py: deterministic retrieval engine
 - presentation/api/routes/document.py: HTTP upload, async offload
 - Next.js same-origin route: bounded upload forwarding
 - Next.js component: human review and explicit selection
 
-Before a production release, isolate the parser under CPU/memory/time limits,
-add malware scanning, identity/RBAC, rate limits, privacy controls, retention,
+## Parser isolation
+
+pypdf is pure Python and hostile PDFs can make it spend unbounded CPU or
+memory. A thread cannot be stopped from outside, so every parse used by the
+API (passage retrieval and literature analysis) runs in a separate process:
+
+| Setting | Default | Range | Effect |
+| --- | --- | --- | --- |
+| `EVIDENCEOS_PDF_PARSE_TIMEOUT_SECONDS` | 20 | 1–120 | Child is killed; HTTP 422 |
+| `EVIDENCEOS_PDF_PARSE_MEMORY_MB` | 1024 | 256–8192 | `RLIMIT_AS` in the child (Linux); HTTP 422 |
+| `EVIDENCEOS_PDF_PARSE_MAX_CONCURRENCY` | 2 | 1–16 | Parses per API process; a request that waits longer than the timeout for a slot gets HTTP 503 |
+
+- Children are forked from a single-threaded `forkserver` that preloads
+  pypdf, never from the multi-threaded API process.
+- Oversized uploads are rejected before any child is started.
+- A crashed or OOM-killed child is reported as a client error, not a 500;
+  parser internals are never returned to clients.
+- Every `pypdf` error (not only `PdfReadError`) now maps to 413/422. Before,
+  for example `LimitReachedError` on a 160 KB crafted PDF escaped as HTTP 500
+  after about 5 s of CPU.
+
+Limits are per API process (the Dockerfile runs one uvicorn worker). This is
+defence in depth, not a sandbox: the child still runs as the API user with
+network access. Before a production release, also add malware scanning, identity/RBAC, rate limits, privacy controls, retention,
 audit trails and robust evaluation across realistic PDF layouts.

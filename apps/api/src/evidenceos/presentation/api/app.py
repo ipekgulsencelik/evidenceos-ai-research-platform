@@ -32,6 +32,7 @@ from evidenceos.infrastructure.providers.groq_evidence import (
     EvidenceProviderFailure,
     EvidenceProviderUnavailable,
 )
+from evidenceos.infrastructure.providers.isolated_pdf import IsolatedPdfExtractor, PdfParserBusy
 from evidenceos.infrastructure.providers.pypdf_document import InvalidPdfDocument, PdfTooLarge
 from evidenceos.infrastructure.redis_rate_limits import RedisApiRateLimiter
 from evidenceos.presentation.api.access import assert_project_routes_authorized
@@ -108,6 +109,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         redoc_url=None,
     )
     app.state.settings = config
+    # One shared extractor, so the concurrency cap applies across all requests.
+    app.state.pdf_extractor = IsolatedPdfExtractor(
+        timeout_seconds=config.pdf_parse_timeout_seconds,
+        max_concurrency=config.pdf_parse_max_concurrency,
+        memory_mb=config.pdf_parse_memory_mb,
+    )
     if config.rate_limit_enabled:
         app.state.rate_limiter = RedisApiRateLimiter(
             config.rate_limit_redis_url or "", config.rate_limit_redis_password or ""
@@ -185,6 +192,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.exception_handler(PdfTooLarge)
     async def handle_large_pdf(request: Request, exc: PdfTooLarge) -> JSONResponse:
         return JSONResponse(status_code=413, content={"detail": str(exc)})
+
+    @app.exception_handler(PdfParserBusy)
+    async def handle_pdf_busy(request: Request, exc: PdfParserBusy) -> JSONResponse:
+        return JSONResponse(
+            status_code=503,
+            content={"detail": str(exc)},
+            headers={"Retry-After": "5", "Cache-Control": "no-store"},
+        )
 
     @app.exception_handler(InvalidPdfDocument)
     @app.exception_handler(InvalidDocumentClaim)
