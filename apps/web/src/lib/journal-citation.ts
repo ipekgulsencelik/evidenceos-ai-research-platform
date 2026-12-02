@@ -33,9 +33,19 @@ function decodeEntities(s: string): string {
 const plainText = (s: string | null | undefined): string =>
   clean(decodeEntities(clean(s).replace(INLINE_MARKUP, "")));
 const normalizedTitle = (s: string): string => plainText(s).toLowerCase();
-function doiOf(s: string | null): string | null {
-  const doi = clean(s).replace(/^https?:\/\/(?:dx\.)?doi\.org\//i, "").replace(/^doi:\s*/i, "").toLowerCase();
+/** DOI without resolver prefix, in its original case; null if not a DOI. */
+function bareDoi(s: string | null): string | null {
+  const doi = clean(s).replace(/^https?:\/\/(?:dx\.)?doi\.org\//i, "").replace(/^doi:\s*/i, "");
   return /^10\.\d{4,9}\/[!-~]+$/.test(doi) && doi.length <= 255 ? doi : null;
+}
+/** DOIs are case-insensitive: compare in lower case, display as registered. */
+function doiOf(s: string | null): string | null {
+  return bareDoi(s)?.toLowerCase() ?? null;
+}
+/** Percent-encode characters that are unsafe in a doi.org URL path. */
+function doiUrl(doi: string): string {
+  return "https://doi.org/" + doi.replace(/[%"#?<>\\^`{|}[\]]/g,
+    c => "%" + c.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0"));
 }
 function period(s: string): string {
   return /[.!?]$/.test(s) ? s : s + ".";
@@ -45,7 +55,10 @@ function initials(given: string, dotted: boolean): string {
   // Joined initials ("J.A.") are split on dots, so each letter is kept.
   const initial = (segment: string): string => {
     const letter = Array.from(segment).find(c => /\p{L}/u.test(c));
-    return letter ? letter.toUpperCase() + (dotted ? "." : "") : "";
+    if (!letter) return "";
+    // Some letters expand when uppercased ("ß" -> "SS"); keep those as written.
+    const upper = letter.toUpperCase();
+    return (Array.from(upper).length === 1 ? upper : letter) + (dotted ? "." : "");
   };
   return given.split(/\s+/).filter(Boolean).map(word => word.split("-").map(part =>
     part.split(".").map(initial).filter(Boolean).join(dotted ? " " : ""),
@@ -74,12 +87,14 @@ function apa7(r: JournalRecord): readonly CitationSpan[] {
     ? authors.slice(0, 19).join(", ") + ", . . . " + authors[authors.length - 1]
     : authors.length === 1 ? authors[0] : authors.slice(0, -1).join(", ") + ", & " + authors[authors.length - 1];
   const italic = r.journal + (r.volume ? ", " + r.volume : "");
-  const tail = (r.issue ? "(" + r.issue + ")" : "") + (r.pages ? ", " + r.pages : "");
+  // Issue is not italic; without a volume it follows the journal after a comma.
+  const issue = r.issue ? (r.volume ? "(" + r.issue + ")" : ", (" + r.issue + ")") : "";
+  const tail = issue + (r.pages ? ", " + r.pages : "");
   const suffix = /[.!?]$/.test(italic + tail) ? "" : ".";
   return [
     { text: period(byline) + " (" + r.year + "). " + period(r.title) + " " },
     { text: italic, italic: true },
-    { text: tail + suffix + " https://doi.org/" + r.doi },
+    { text: tail + suffix + " " + doiUrl(r.doi) },
   ];
 }
 function vancouver(r: JournalRecord): readonly CitationSpan[] {
@@ -96,10 +111,19 @@ export function previewJournalCitation(work: AcademicWork, check: CitationCheck,
   const doi = doiOf(work.doi);
   const metadata = check.metadata;
   if (!doi || check.status !== "verified" || !metadata || doiOf(check.doi) !== doi ||
-      doiOf(metadata.doi) !== doi || !normalizedTitle(work.title) ||
-      normalizedTitle(work.title) !== normalizedTitle(metadata.title)) {
+      doiOf(metadata.doi) !== doi) {
     return { ok: false, reason: "Select the search result and verify its matching DOI and title." };
   }
+  // DOI verification accepts similar titles; a draft needs the same title from both sources.
+  if (!normalizedTitle(work.title) || normalizedTitle(work.title) !== normalizedTitle(metadata.title)) {
+    return {
+      ok: false,
+      reason: "The DOI is verified, but the search result and Crossref titles differ (for example in punctuation or wording). " +
+        "A draft needs the same title from both; check the original publication.",
+    };
+  }
+  // Crossref's DOI is shown in its registered case (it matched case-insensitively above).
+  const displayDoi = bareDoi(metadata.doi) ?? doi;
   const authors = check.crossref_authors;
   if (!authors?.length || authors.length > 1000 || authors.some(a =>
     clean(a.literal_name) ? Boolean(clean(a.given_name) || clean(a.family_name)) : !clean(a.family_name))) {
@@ -124,6 +148,8 @@ export function previewJournalCitation(work: AcademicWork, check: CitationCheck,
   if (!volume || !issue || !pages) warnings.push("Some volume, issue, or page fields are unavailable; check whether they apply.");
   if (metadata.publication_year === null) warnings.push("Crossref did not supply a publication year.");
   if (authors.some(a => !clean(a.literal_name) && !clean(a.given_name))) warnings.push("At least one author has a family name only.");
-  const spans = strategies[style]({ authors, title: plainText(work.title), journal, year, volume, issue, pages, doi });
+  const spans = strategies[style]({
+    authors, title: plainText(work.title), journal, year, volume, issue, pages, doi: displayDoi,
+  });
   return { ok: true, text: spans.map(span => span.text).join(""), spans, warnings };
 }
