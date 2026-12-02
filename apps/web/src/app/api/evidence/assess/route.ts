@@ -12,7 +12,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
-  });
+  }, { timeout: "aiAnalysis" });
   return NextResponse.json(response.body, {
     status: response.status, headers: gatewayResponseHeaders(response),
   });

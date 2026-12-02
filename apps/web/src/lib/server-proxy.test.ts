@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
+import { readdir, readFile } from "node:fs/promises";
+import { dirname, join, sep } from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 
-import { callBackend, gatewayResponseHeaders } from "./server-proxy.ts";
+import { BACKEND_TIMEOUT_MS, callBackend, gatewayResponseHeaders } from "./server-proxy.ts";
 
 const original = globalThis.fetch;
 const previousURL = process.env.BACKEND_API_URL;
@@ -77,4 +80,49 @@ test("invalid or out-of-range retry hints are never reflected to browser clients
   const success = await callBackend("/api/v1/projects");
   assert.equal(success.retryAfterSeconds, undefined);
   assert.equal(gatewayResponseHeaders(success)["Retry-After"], undefined);
+});
+
+test("each call uses the timeout its caller declares, standard by default", async () => {
+  process.env.BACKEND_API_URL = "http://api:8000";
+  globalThis.fetch = async () => Response.json([]);
+  const realTimeout = AbortSignal.timeout;
+  const requested: number[] = [];
+  AbortSignal.timeout = (ms: number) => { requested.push(ms); return realTimeout(ms); };
+  try {
+    await callBackend("/api/v1/projects");
+    await callBackend("/api/v1/evidence/assess", { method: "POST" });
+    await callBackend("/api/v1/projects", undefined, { timeout: "aiAnalysis" });
+    await callBackend("/api/v1/x/semantic-gaps", undefined, { timeout: "standard" });
+  } finally {
+    AbortSignal.timeout = realTimeout;
+  }
+  // The URL never influences the budget; only the declared option does.
+  assert.deepEqual(requested, [30000, 30000, 90000, 30000]);
+  assert.deepEqual(BACKEND_TIMEOUT_MS, { standard: 30000, aiAnalysis: 90000 });
+});
+
+// Reviewed contract: route handlers that wait on an AI provider. Changing this
+// set requires adding or removing `{ timeout: "aiAnalysis" }` deliberately.
+const EXPECTED_AI_ANALYSIS_ROUTES = [
+  "evidence/assess",
+  "literature/analyze-pdf",
+  "projects/[projectId]/literature/[entryId]/methodology-review",
+  "projects/[projectId]/literature/analyze-pdf",
+  "projects/[projectId]/semantic-gaps",
+];
+
+test("long AI timeouts are declared by exactly the expected route handlers", async () => {
+  const root = fileURLToPath(new URL("../app/api/", import.meta.url));
+  const declared: string[] = [];
+  let backendCallers = 0;
+  for (const file of await readdir(root, { recursive: true })) {
+    if (!file.endsWith("route.ts")) continue;
+    const source = await readFile(join(root, file), "utf8");
+    if (source.includes("callBackend(")) backendCallers += 1;
+    const uses = source.match(/timeout:\s*"aiAnalysis"/g)?.length ?? 0;
+    assert.ok(uses <= 1, `${file} declares aiAnalysis more than once`);
+    if (uses === 1) declared.push(dirname(file).split(sep).join("/"));
+  }
+  assert.ok(backendCallers > 15, "route discovery found the API handlers");
+  assert.deepEqual(declared.sort(), EXPECTED_AI_ANALYSIS_ROUTES);
 });

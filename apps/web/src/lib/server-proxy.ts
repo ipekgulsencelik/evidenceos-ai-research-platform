@@ -52,12 +52,33 @@ function verifiedRetryAfter(status: number, value: string | null): number | unde
   return seconds >= 1 && seconds <= 86400 ? seconds : undefined;
 }
 
+/** Upstream time budgets. Each call site picks one explicitly; nothing is
+ * inferred from the URL. `aiAnalysis` covers routes that wait on an AI
+ * provider (Groq) and can legitimately take over a minute.
+ */
+export const BACKEND_TIMEOUT_MS = {
+  standard: 30000,
+  aiAnalysis: 90000,
+} as const;
+
+export type BackendTimeout = keyof typeof BACKEND_TIMEOUT_MS;
+
+export interface BackendCallOptions {
+  /** Defaults to `standard`. */
+  timeout?: BackendTimeout;
+}
+
 function endpoint(path: string): URL {
   // Only literal paths from our route handlers are passed here. Never user-provided URLs.
   return new URL(path, process.env.BACKEND_API_URL || "http://127.0.0.1:8001");
 }
 
-export async function callBackend(path: string, init?: RequestInit): Promise<GatewayResult> {
+export async function callBackend(
+  path: string,
+  init?: RequestInit,
+  options: BackendCallOptions = {},
+): Promise<GatewayResult> {
+  const timeoutMs = BACKEND_TIMEOUT_MS[options.timeout ?? "standard"];
   const oidc = process.env.EVIDENCEOS_SECURITY_MODE === "oidc";
   const protectedMode = securityEnabled(
     process.env.EVIDENCEOS_APP_ENV, process.env.EVIDENCEOS_SECURITY_MODE,
@@ -100,10 +121,7 @@ export async function callBackend(path: string, init?: RequestInit): Promise<Gat
       },
       cache: "no-store",
       redirect: "manual",
-      signal: AbortSignal.timeout(path === "/api/v1/evidence/assess" ||
-        path.endsWith("/literature/analyze-pdf") ||
-        path.endsWith("/semantic-gaps") ||
-        path.endsWith("/methodology-review") ? 90000 : 30000),
+      signal: AbortSignal.timeout(timeoutMs),
     });
     // HTTP 204 intentionally has no response body. Preserve it for DELETE
     // instead of classifying the valid empty response as an upstream failure.
