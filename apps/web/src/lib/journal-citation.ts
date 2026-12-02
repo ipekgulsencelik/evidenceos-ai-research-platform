@@ -1,0 +1,94 @@
+/** Journal-only reference drafts; not a full APA/NLM conformance engine. */
+import type { AcademicWork, CitationAuthor, CitationCheck } from "./academic";
+
+export type JournalCitationStyle = "apa7" | "vancouver";
+export type JournalCitationPreview =
+  | { ok: true; text: string; warnings: readonly string[] }
+  | { ok: false; reason: string };
+
+const clean = (s: string | null | undefined): string =>
+  (s ?? "").replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, " ").replace(/\s+/g, " ").trim();
+const normalizedTitle = (s: string): string => clean(s).toLowerCase();
+function doiOf(s: string | null): string | null {
+  const doi = clean(s).replace(/^https?:\/\/(?:dx\.)?doi\.org\//i, "").replace(/^doi:\s*/i, "").toLowerCase();
+  return /^10\.\d{4,9}\/[!-~]+$/.test(doi) && doi.length <= 255 ? doi : null;
+}
+function period(s: string): string {
+  return /[.!?]$/.test(s) ? s : s + ".";
+}
+function initials(given: string, dotted: boolean): string {
+  // Preserve hyphenated given names. Do not infer names from display strings.
+  return given.split(/\s+/).filter(Boolean).map(word => word.split("-").map(part => {
+    const letter = Array.from(part).find(c => /\p{L}/u.test(c));
+    return letter ? letter.toUpperCase() + (dotted ? "." : "") : "";
+  }).filter(Boolean).join(dotted ? "-" : "")).filter(Boolean).join(dotted ? " " : "");
+}
+interface JournalRecord {
+  authors: readonly CitationAuthor[];
+  title: string;
+  journal: string;
+  year: number;
+  volume: string;
+  issue: string;
+  pages: string;
+  doi: string;
+}
+function name(author: CitationAuthor, apa: boolean): string {
+  const literal = clean(author.literal_name);
+  if (literal) return literal;
+  const family = clean(author.family_name);
+  const short = initials(clean(author.given_name), apa);
+  return short ? family + (apa ? ", " : " ") + (apa ? short : Array.from(short).slice(0, 2).join("")) : family;
+}
+function apa7(r: JournalRecord): string {
+  const authors = r.authors.map(a => name(a, true));
+  const byline = authors.length > 20
+    ? authors.slice(0, 19).join(", ") + ", . . . " + authors[authors.length - 1]
+    : authors.length === 1 ? authors[0] : authors.slice(0, -1).join(", ") + ", & " + authors[authors.length - 1];
+  const volume = r.volume ? ", " + r.volume + (r.issue ? "(" + r.issue + ")" : "") : r.issue ? "(" + r.issue + ")" : "";
+  return period(byline) + " (" + r.year + "). " + period(r.title) + " " +
+    period(r.journal + volume + (r.pages ? ", " + r.pages : "")) + " https://doi.org/" + r.doi;
+}
+function vancouver(r: JournalRecord): string {
+  const byline = r.authors.map(a => name(a, false)).join(", ");
+  const issue = r.issue ? "(" + r.issue + ")" : "";
+  return period(byline) + " " + period(r.title) + " " + period(r.journal) + " " +
+    period(String(r.year) + (r.volume || issue ? ";" + r.volume + issue : "") + (r.pages ? ":" + r.pages : "")) +
+    " doi: " + r.doi + ".";
+}
+const strategies: Readonly<Record<JournalCitationStyle, (r: JournalRecord) => string>> = { apa7, vancouver };
+
+export function previewJournalCitation(work: AcademicWork, check: CitationCheck, style: JournalCitationStyle): JournalCitationPreview {
+  if (!Object.prototype.hasOwnProperty.call(strategies, style)) return { ok: false, reason: "Unsupported citation style." };
+  const doi = doiOf(work.doi);
+  const metadata = check.metadata;
+  if (!doi || check.status !== "verified" || !metadata || doiOf(check.doi) !== doi ||
+      doiOf(metadata.doi) !== doi || !normalizedTitle(work.title) ||
+      normalizedTitle(work.title) !== normalizedTitle(metadata.title)) {
+    return { ok: false, reason: "Select the search result and verify its matching DOI and title." };
+  }
+  const authors = check.crossref_authors;
+  if (!authors?.length || authors.length > 1000 || authors.some(a =>
+    clean(a.literal_name) ? Boolean(clean(a.given_name) || clean(a.family_name)) : !clean(a.family_name))) {
+    return { ok: false, reason: "Structured Crossref authors are unavailable. Do not guess surnames." };
+  }
+  const journal = clean(work.journal);
+  if (work.publication_type !== "article" || !journal) return { ok: false, reason: "Only source-reported journal articles are supported." };
+  const year = work.publication_year;
+  if (year === null || !Number.isInteger(year) || year < 1 || year > 9999 ||
+      (metadata.publication_year !== null && year !== metadata.publication_year)) {
+    return { ok: false, reason: "Publication year is missing or inconsistent between providers." };
+  }
+  const volume = clean(work.volume), issue = clean(work.issue);
+  const first = clean(work.first_page), last = clean(work.last_page);
+  const pages = first && last && first !== last ? first + (style === "apa7" ? "–" : "-") + last : first || last;
+  const warnings = [
+    "Draft only: check the original publication, author spelling, title capitalization, and required style.",
+    style === "apa7" ? "Plain text: apply italics to journal and volume and a hanging indent."
+      : "Full journal title and unshortened pages are retained; check required NLM abbreviation and journal-specific rules.",
+  ];
+  if (!volume || !issue || !pages) warnings.push("Some volume, issue, or page fields are unavailable; check whether they apply.");
+  if (metadata.publication_year === null) warnings.push("Crossref did not supply a publication year.");
+  if (authors.some(a => !clean(a.literal_name) && !clean(a.given_name))) warnings.push("At least one author has a family name only.");
+  return { ok: true, text: strategies[style]({ authors, title: clean(work.title), journal, year, volume, issue, pages, doi }), warnings };
+}
