@@ -32,11 +32,20 @@ class AcademicWork:
 
 
 @dataclass(frozen=True, slots=True)
+class CitationAuthor:
+    given_name: str | None = None
+    family_name: str | None = None
+    literal_name: str | None = None
+    orcid: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
 class CitationMetadata:
     doi: str
     title: str
     publication_year: int | None
     source_url: str
+    authors: tuple[CitationAuthor, ...] = ()
 
 
 class CitationStatus(StrEnum):
@@ -50,6 +59,7 @@ class CitationCheck:
     doi: str
     status: CitationStatus
     metadata: CitationMetadata | None
+    crossref_authors: tuple[CitationAuthor, ...] = ()
 
 
 def normalize_doi(raw: str) -> str:
