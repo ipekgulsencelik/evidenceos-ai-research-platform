@@ -180,4 +180,4 @@ Deliverables and acceptance criteria: [master roadmap](docs/roadmap.md).
 - **Operations (design and synthetic checks only):** [production readiness](docs/production-readiness.md) · [supply chain](docs/supply-chain-hardening.md) · [release candidate integrity](docs/release-candidate-integrity.md) · [backup architecture](docs/backup-architecture-proposal.md) · [recovery runbook](docs/backup-recovery-runbook.md) · [recovery drill](docs/disposable-postgres-recovery-drill.md) · [provider decision](docs/production-provider-decision.md)
 - **Design records:** [architecture](docs/architecture/README.md) · [ADR 0001: modular monolith](docs/adr/0001-modular-monolith.md) · [verification baseline](VERIFICATION.md)
 
-Persistent citation library foundation: [server-verified project citation snapshots](docs/persistent-citation-library.md) (database layer only; API and UI pending).
+Persistent citation library: [server-verified project citation snapshots](docs/persistent-citation-library.md) with project-scoped REST API; browser integration pending.
