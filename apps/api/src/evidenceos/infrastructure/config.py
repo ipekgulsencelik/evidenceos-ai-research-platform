@@ -21,6 +21,9 @@ class Settings(BaseSettings):
     oidc_issuer: str | None = None
     oidc_audience: str | None = None
     oidc_jwks_url: str | None = None
+    # After the 5-minute JWKS cache expires, a failed refresh may keep using the
+    # last fetched keys for this long. 0 disables the grace (fail closed at once).
+    oidc_jwks_max_stale_seconds: int = Field(default=3600, ge=0, le=86400)
     database_url: str = Field(min_length=1)
     cors_origins: list[str] = Field(default_factory=list)
     openalex_api_key: str | None = None

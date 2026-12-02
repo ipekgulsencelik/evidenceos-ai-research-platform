@@ -1,5 +1,6 @@
 """No-network OIDC access token verification and RBAC integration regression tests."""
 
+import asyncio
 import json
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
@@ -267,6 +268,136 @@ async def test_failed_unknown_kid_refresh_uses_cooldown(
             with pytest.raises(OidcProviderUnavailable):
                 await verifier.verify(forged_unknown_kid)
     assert calls == [JWKS_URL, JWKS_URL]
+
+
+class FakeClock:
+    def __init__(self) -> None:
+        self.now = 1000.0
+
+    def __call__(self) -> float:
+        return self.now
+
+
+def outage_after_first_fetch(
+    jwks: dict[str, Any], calls: list[str], *, outage: list[bool]
+) -> httpx.AsyncClient:
+    def handle(request: httpx.Request) -> httpx.Response:
+        calls.append(str(request.url))
+        if outage[0]:
+            return httpx.Response(503)
+        return httpx.Response(200, stream=httpx.ByteStream(json.dumps(jwks).encode("utf-8")))
+
+    return httpx.AsyncClient(transport=httpx.MockTransport(handle))
+
+
+@pytest.mark.asyncio
+async def test_expired_cache_keeps_known_keys_during_bounded_jwks_outage(
+    private_key: rsa.RSAPrivateKey,
+    jwks: dict[str, Any],
+) -> None:
+    """A short IdP outage must not turn every authenticated request into 503."""
+    calls: list[str] = []
+    outage = [False]
+    clock = FakeClock()
+    async with outage_after_first_fetch(jwks, calls, outage=outage) as client:
+        verifier = OidcAccessTokenVerifier(
+            oidc_settings(oidc_jwks_max_stale_seconds="600"), client, clock=clock
+        )
+        await verifier.verify(signed_token(private_key))
+        outage[0] = True
+
+        clock.now += 301  # cache expired, refresh fails, stale grace applies
+        principal = await verifier.verify(signed_token(private_key))
+        assert principal.kind == "oidc_user"
+        clock.now += 2  # inside the 5 s retry backoff: no new fetch attempt
+        await verifier.verify(signed_token(private_key))
+        assert len(calls) == 2
+
+        # Unknown key IDs are never trusted from a stale cache.
+        with pytest.raises(OidcProviderUnavailable):
+            await verifier.verify(signed_token(private_key, kid="rotated-in-during-outage"))
+
+        # Invalid tokens are still rejected as invalid, not waved through.
+        with pytest.raises(InvalidOidcToken):
+            await verifier.verify(
+                signed_token(private_key, {"exp": datetime.now(UTC) - timedelta(minutes=5)})
+            )
+
+        clock.now = 1000.0 + 300 + 600  # grace exhausted: fail closed
+        with pytest.raises(OidcProviderUnavailable):
+            await verifier.verify(signed_token(private_key))
+
+        outage[0] = False
+        clock.now += 6  # past the retry backoff; provider recovered
+        await verifier.verify(signed_token(private_key))
+
+
+@pytest.mark.asyncio
+async def test_zero_stale_grace_fails_closed_immediately(
+    private_key: rsa.RSAPrivateKey,
+    jwks: dict[str, Any],
+) -> None:
+    calls: list[str] = []
+    outage = [False]
+    clock = FakeClock()
+    async with outage_after_first_fetch(jwks, calls, outage=outage) as client:
+        verifier = OidcAccessTokenVerifier(
+            oidc_settings(oidc_jwks_max_stale_seconds="0"), client, clock=clock
+        )
+        await verifier.verify(signed_token(private_key))
+        outage[0] = True
+        clock.now += 301
+        with pytest.raises(OidcProviderUnavailable):
+            await verifier.verify(signed_token(private_key))
+
+
+@pytest.mark.asyncio
+async def test_first_fetch_failure_has_no_stale_keys_to_fall_back_to(
+    private_key: rsa.RSAPrivateKey,
+    jwks: dict[str, Any],
+) -> None:
+    async with outage_after_first_fetch(jwks, [], outage=[True]) as client:
+        verifier = OidcAccessTokenVerifier(oidc_settings(), client, clock=FakeClock())
+        with pytest.raises(OidcProviderUnavailable):
+            await verifier.verify(signed_token(private_key))
+
+
+@pytest.mark.asyncio
+async def test_requests_do_not_queue_behind_a_hanging_refresh_when_stale_keys_exist(
+    private_key: rsa.RSAPrivateKey,
+    jwks: dict[str, Any],
+) -> None:
+    release = asyncio.Event()
+    refresh_started = asyncio.Event()
+    calls: list[str] = []
+
+    async def handle(request: httpx.Request) -> httpx.Response:
+        calls.append(str(request.url))
+        if len(calls) > 1:
+            refresh_started.set()
+            await release.wait()
+            return httpx.Response(503)
+        return httpx.Response(200, stream=httpx.ByteStream(json.dumps(jwks).encode("utf-8")))
+
+    clock = FakeClock()
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as client:
+        verifier = OidcAccessTokenVerifier(oidc_settings(), client, clock=clock)
+        await verifier.verify(signed_token(private_key))
+        clock.now += 301
+        hanging = asyncio.create_task(verifier.verify(signed_token(private_key)))
+        await asyncio.wait_for(refresh_started.wait(), timeout=1)
+        # Refresh in flight: another request is served from the stale cache at once.
+        await asyncio.wait_for(verifier.verify(signed_token(private_key)), timeout=1)
+        assert not hanging.done()
+        release.set()
+        await hanging  # the refreshing request itself also falls back to stale keys
+    assert len(calls) == 2
+
+
+@pytest.mark.parametrize("value", ["-1", "86401"])
+def test_stale_grace_is_bounded(value: str) -> None:
+    with pytest.raises(ValidationError):
+        oidc_settings(oidc_jwks_max_stale_seconds=value)
 
 
 def test_oidc_access_token_is_required_and_project_membership_is_enforced(
