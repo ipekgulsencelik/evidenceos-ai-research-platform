@@ -3,16 +3,27 @@
 import { useState } from "react";
 import type { AcademicWork, CitationCheck } from "@/lib/academic";
 import { previewJournalCitation, type JournalCitationStyle } from "@/lib/journal-citation";
+import { journalDraftArtifact } from "@/lib/citation-download";
+import { downloadTextArtifact } from "@/lib/browser-download";
 
 export function JournalCitationPreviewPanel({ work, check }: { work: AcademicWork; check: CitationCheck }) {
   const [style, setStyle] = useState<JournalCitationStyle>("apa7");
   const preview = previewJournalCitation(work, check, style);
+  const [downloadError, setDownloadError] = useState<string | null>(null);
+  function download() {
+    setDownloadError(null);
+    try {
+      downloadTextArtifact(journalDraftArtifact(preview, style));
+    } catch {
+      setDownloadError("Citation draft download could not be completed.");
+    }
+  }
   return (
     <section aria-label="Journal citation draft" style={{ marginTop: 16 }}>
       <h3 className="small-title">Journal citation draft</h3>
       <label>
         Reference style
-        <select value={style} onChange={event => setStyle(event.target.value === "vancouver" ? "vancouver" : "apa7")}>
+        <select value={style} onChange={event => { setDownloadError(null); setStyle(event.target.value === "vancouver" ? "vancouver" : "apa7"); }}>
           <option value="apa7">APA 7 (plain-text draft)</option>
           <option value="vancouver">Vancouver (plain-text draft)</option>
         </select>
@@ -24,6 +35,8 @@ export function JournalCitationPreviewPanel({ work, check }: { work: AcademicWor
             Citation text (select to copy)
             <textarea readOnly value={preview.text} rows={5} style={{ width: "100%" }} />
           </label>
+          <button type="button" className="primary-btn" onClick={download}>Download citation draft (.txt)</button>
+          {downloadError && <p role="alert">{downloadError}</p>}
           <ul style={{ fontSize: 12, lineHeight: 1.5, paddingLeft: 20 }}>
             {preview.warnings.map(warning => <li key={warning}>{warning}</li>)}
           </ul>

@@ -3,6 +3,8 @@
 import { useState } from "react";
 import type { AcademicWork } from "@/lib/academic";
 import { exportBibliography, type BibliographyFormat } from "@/lib/bibliography";
+import { bibliographyArtifact } from "@/lib/citation-download";
+import { downloadTextArtifact } from "@/lib/browser-download";
 
 export function BibliographyExport({ works }: { works: AcademicWork[] }) {
   const [format, setFormat] = useState<BibliographyFormat>("bibtex");
@@ -13,16 +15,7 @@ export function BibliographyExport({ works }: { works: AcademicWork[] }) {
     try {
       const output = exportBibliography(works, format);
       if (!output) { setError("No usable bibliographic records."); return; }
-      const url = URL.createObjectURL(new Blob([output], { type: "text/plain;charset=utf-8" }));
-      try {
-        const anchor = document.createElement("a");
-        anchor.href = url;
-        anchor.download = format === "bibtex" ? "evidenceos-references.bib" : "evidenceos-references.ris";
-        document.body.appendChild(anchor);
-        try { anchor.click(); } finally { anchor.remove(); }
-      } finally {
-        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-      }
+      downloadTextArtifact(bibliographyArtifact(output, format));
     } catch {
       setError("Bibliography export could not be completed.");
     }
