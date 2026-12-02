@@ -1,6 +1,6 @@
 # Persistent citation library — persistence foundation
 
-This increment introduces a project-scoped bibliographic identity snapshot, independent of PDF analyses and browser-local formatted drafts. The backend REST API is now implemented; browser integration is pending.
+This increment introduces a project-scoped bibliographic identity snapshot, independent of PDF analyses and browser-local formatted drafts. The backend REST API is now implemented; browser integration is implemented.
 
 - The application use case calls the existing Crossref provider and strict title/DOI enrichment path. It does not accept a client-supplied verified flag or author list.
 - The frozen domain entity retains DOI, title, publication year, structured source-reported authors, verification time and project ID. ORCID is provider-reported, not independently verified. Journal/volume/pages and formatted drafts are not persisted yet.
@@ -20,6 +20,10 @@ Routes under `/api/v1/projects/{project_id}/citations`:
 
 All three routes use the existing authenticated route dependencies. POST also consumes the high-cost quota when rate limiting is enabled. The existing shared HTTP client timeout applies to Crossref. Verification is performed outside the write transaction. The existing operator bypass and project role policy are unchanged. Writes are covered by the existing access-decision audit, which records authorization decisions rather than operation success.
 
+## Browser integration
+
+The academic workspace includes a separate Persistent citation library panel. Choose an existing academic project, enter the DOI and exact title (or explicitly copy the last verified article), then verify and save. Reload, filter by title/DOI/author, or remove after confirmation. Switching projects remounts the panel and cancels outstanding list reads. Mutations already submitted may complete in their original project. The gateway validates project IDs, accepts only DOI/title input, checks returned project and DOI identity, preserves 204 and retry headers, and uses the standard 30-second backend timeout. Existing OIDC/CSRF and backend READ/WRITE controls remain authoritative. The library stores bibliographic identities, not formatted citation collections.
+
 ## Remaining gates
 
-Validate CI and real deployment behavior. Add the browser proxy and its timeout configuration, frontend integration, pagination/filtering, and end-to-end acceptance with real identity and provider services. The current browser-local formatted collection remains unchanged. No production approval or full citation conformance is claimed.
+CI and browser acceptance, concurrent mutation and live OIDC/provider integration testing, persistent rich metadata and export, and pagination if the project quota is expanded. No public production approval is claimed.
