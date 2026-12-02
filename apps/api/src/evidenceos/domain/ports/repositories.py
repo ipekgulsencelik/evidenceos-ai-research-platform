@@ -9,6 +9,7 @@ from evidenceos.domain.entities.project import ResearchProject
 from evidenceos.domain.ports.access import AccessAuditRepository, MembershipRepository
 from evidenceos.domain.ports.library import LibraryRepository
 from evidenceos.domain.ports.quality import QualityReviewRepository
+from evidenceos.domain.ports.saved_citations import SavedCitationRepository
 from evidenceos.domain.ports.workspace import LiteratureRepository
 
 
@@ -42,6 +43,9 @@ class UnitOfWork(Protocol):
 
     @property
     def access_audit(self) -> AccessAuditRepository: ...
+
+    @property
+    def saved_citations(self) -> SavedCitationRepository: ...
 
     async def __aenter__(self) -> "UnitOfWork": ...
 

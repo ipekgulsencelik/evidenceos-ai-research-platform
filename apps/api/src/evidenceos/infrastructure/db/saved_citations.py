@@ -2,14 +2,14 @@
 
 from uuid import UUID
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from evidenceos.domain.entities.academic import CitationAuthor
 from evidenceos.domain.entities.saved_citation import SavedCitation
-from evidenceos.domain.errors import InvalidResearchWorkspace
-from evidenceos.infrastructure.db.models import SavedCitationRow
+from evidenceos.domain.errors import InvalidResearchWorkspace, ProjectNotFound
+from evidenceos.infrastructure.db.models import ProjectRow, SavedCitationRow
 
 
 class PostgresSavedCitationRepository:
@@ -17,6 +17,21 @@ class PostgresSavedCitationRepository:
         self._session = session
 
     async def add_if_absent(self, citation: SavedCitation) -> bool:
+        # Serialize inserts for each project to enforce the quota atomically.
+        locked = await self._session.scalar(
+            select(ProjectRow.id).where(ProjectRow.id == citation.project_id).with_for_update()
+        )
+        if locked is None:
+            raise ProjectNotFound("Project not found")
+        if await self.get(citation.project_id, citation.doi) is not None:
+            return False
+        count = await self._session.scalar(
+            select(func.count())
+            .select_from(SavedCitationRow)
+            .where(SavedCitationRow.project_id == citation.project_id)
+        )
+        if count is None or count >= 100:
+            raise InvalidResearchWorkspace("Project citation limit reached (100)")
         authors = [
             {
                 "given_name": author.given_name,
