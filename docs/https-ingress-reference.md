@@ -32,9 +32,9 @@ to expose a development stack to the internet.
 - This is a single-replica, in-memory Nginx request-limit example. Do
   not mistake it for a distributed account/organization quota or an
   availability/DoS guarantee.
-- `nginx:stable-alpine` is suitable for the reference test only. A real
-  release must pin an audited, supported image **digest** and arrange
-  scanning, timely updates and an owned patch process.
+- `nginx:stable-alpine` is pinned to an index digest and is suitable for
+  the reference test only. A real release must choose an audited, supported
+  image and arrange scanning, timely updates and an owned patch process.
 
 ## Certificate and origin requirements
 

@@ -48,15 +48,15 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 
 docker network create --internal --label evidenceos.recovery.drill=true "$network" >/dev/null
-docker image inspect postgres:16-alpine >/dev/null 2>&1 ||
-  docker pull postgres:16-alpine >/dev/null
+docker image inspect postgres:16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d >/dev/null 2>&1 ||
+  docker pull postgres:16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d >/dev/null
 
 for container in "$source" "$target"; do
   docker run --rm -d --name "$container" --network "$network" \
     --label evidenceos.recovery.drill=true \
     -e "POSTGRES_DB=$database" -e "POSTGRES_USER=$dbuser" \
     -e "POSTGRES_PASSWORD=$dbpass" \
-    postgres:16-alpine >/dev/null
+    postgres:16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d >/dev/null
 done
 
 ready() {

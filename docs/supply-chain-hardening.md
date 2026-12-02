@@ -19,6 +19,18 @@ Review registry origins, resolved versions and hashes before committing uv.lock.
 
 ## A2: vulnerability and provenance gates
 
+Status (partial): GitHub Actions are pinned to full commit SHAs (with the
+release tag in a comment), and every container image in the Dockerfiles,
+Compose files, CI services and test/drill scripts is pinned to its
+multi-architecture index digest (`tag@sha256:...`), except the opt-in
+Keycloak staging image, which stays on its exact version tag
+(`quay.io/keycloak/keycloak:26.8.2`). `.github/dependabot.yml` proposes
+weekly SHA/digest updates as reviewable PRs. Image references embedded in
+workflow `run:` steps and scripts are not covered by Dependabot and must be
+updated together with the matching Compose/CI service pin. Pins were
+resolved from the upstream registries, not independently re-verified;
+scanning, SBOMs and provenance/signature checks below remain open.
+
 Audit locked Python dependencies and both built container images; preserve findings and require accountable, expiring exceptions for unresolved high/critical findings. Generate SBOMs tied to the exact candidate image digests. Pin base images and CI actions to independently verified immutable references. Verify provenance and signatures before promotion. Local image ID checks alone are insufficient.
 
 ## Acceptance
