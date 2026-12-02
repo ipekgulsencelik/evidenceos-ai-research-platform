@@ -181,3 +181,5 @@ Deliverables and acceptance criteria: [master roadmap](docs/roadmap.md).
 - **Design records:** [architecture](docs/architecture/README.md) · [ADR 0001: modular monolith](docs/adr/0001-modular-monolith.md) · [verification baseline](VERIFICATION.md)
 
 Persistent citation library: [server-verified project citation snapshots](docs/persistent-citation-library.md) with project-scoped REST API; browser panel for saved identities, title/DOI/author filtering, and confirmed removal.
+
+Persistent citation library metadata (migration 0007): new source-matched Crossref snapshots retain publication type, journal, volume, issue, pages and article number when provided. Existing snapshots are unchanged; persistent styled export is pending.
