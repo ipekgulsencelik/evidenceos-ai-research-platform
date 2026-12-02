@@ -46,6 +46,12 @@ class CitationMetadata:
     publication_year: int | None
     source_url: str
     authors: tuple[CitationAuthor, ...] = ()
+    publication_type: str | None = None
+    journal: str | None = None
+    volume: str | None = None
+    issue: str | None = None
+    pages: str | None = None
+    article_number: str | None = None
 
 
 class CitationStatus(StrEnum):

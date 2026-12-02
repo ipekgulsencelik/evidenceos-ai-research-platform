@@ -50,6 +50,12 @@ class PostgresSavedCitationRepository:
                 publication_year=citation.publication_year,
                 authors=authors,
                 verified_at=citation.verified_at,
+                publication_type=citation.publication_type,
+                journal=citation.journal,
+                volume=citation.volume,
+                issue=citation.issue,
+                pages=citation.pages,
+                article_number=citation.article_number,
             )
             .on_conflict_do_nothing(index_elements=["project_id", "doi"])
             .returning(SavedCitationRow.doi)
@@ -96,4 +102,10 @@ class PostgresSavedCitationRepository:
                 for author in row.authors
             ),
             verified_at=row.verified_at,
+            publication_type=row.publication_type,
+            journal=row.journal,
+            volume=row.volume,
+            issue=row.issue,
+            pages=row.pages,
+            article_number=row.article_number,
         )
