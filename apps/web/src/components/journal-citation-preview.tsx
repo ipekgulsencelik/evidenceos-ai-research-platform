@@ -6,7 +6,7 @@ import { previewJournalCitation, type JournalCitationStyle } from "@/lib/journal
 import { journalDraftArtifact } from "@/lib/citation-download";
 import { downloadTextArtifact } from "@/lib/browser-download";
 
-export function JournalCitationPreviewPanel({ work, check }: { work: AcademicWork; check: CitationCheck }) {
+export function JournalCitationPreviewPanel({ work, check, onAdd }: { work: AcademicWork; check: CitationCheck; onAdd: () => void }) {
   const [style, setStyle] = useState<JournalCitationStyle>("apa7");
   const preview = previewJournalCitation(work, check, style);
   const [downloadError, setDownloadError] = useState<string | null>(null);
@@ -36,6 +36,7 @@ export function JournalCitationPreviewPanel({ work, check }: { work: AcademicWor
             <textarea readOnly value={preview.text} rows={5} style={{ width: "100%" }} />
           </label>
           <button type="button" className="primary-btn" onClick={download}>Download citation draft (.txt)</button>
+          <button type="button" className="link-btn" onClick={onAdd}>Add to reference collection</button>
           {downloadError && <p role="alert">{downloadError}</p>}
           <ul style={{ fontSize: 12, lineHeight: 1.5, paddingLeft: 20 }}>
             {preview.warnings.map(warning => <li key={warning}>{warning}</li>)}
