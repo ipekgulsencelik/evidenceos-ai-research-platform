@@ -2,7 +2,7 @@
 import * as oidc from "openid-client";
 import { NextRequest, NextResponse } from "next/server";
 
-import { browserOidcSettings, discoverProvider } from "@/lib/oidc-client";
+import { authorizationScope, browserOidcSettings, discoverProvider } from "@/lib/oidc-client";
 import { getSessionRegistry } from "@/lib/session-registry";
 import {
   FLOW_COOKIE, FLOW_MAX_SECONDS, SESSION_COOKIE, cookieOptions, readSession, sealCookie,
@@ -38,7 +38,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     const nonce = oidc.randomNonce();
     const redirectTo = oidc.buildAuthorizationUrl(config, {
       redirect_uri: settings.callbackUrl,
-      scope: "openid",
+      scope: authorizationScope(settings),
       code_challenge: challenge,
       code_challenge_method: "S256",
       state,

@@ -15,6 +15,18 @@ export interface BrowserOidcSettings {
   apiAudience: string;
   secureCookies: boolean;
   lifetimes: SessionLifetimes;
+  /** Request `offline_access` so providers that require it issue a refresh token. */
+  offlineAccess: boolean;
+}
+
+function offlineAccessSetting(raw: string | undefined): boolean | null {
+  if (raw === undefined || raw === "" || raw === "false") return false;
+  return raw === "true" ? true : null;
+}
+
+/** Scopes for the authorization request; never taken from a request parameter. */
+export function authorizationScope(settings: Pick<BrowserOidcSettings, "offlineAccess">): string {
+  return settings.offlineAccess ? "openid offline_access" : "openid";
 }
 
 export function browserOidcSettings(): BrowserOidcSettings | null {
@@ -25,8 +37,9 @@ export function browserOidcSettings(): BrowserOidcSettings | null {
   const origin = process.env.EVIDENCEOS_WEB_ORIGIN || "";
   const apiAudience = process.env.EVIDENCEOS_OIDC_AUDIENCE || "";
   const lifetimes = sessionLifetimes();
+  const offlineAccess = offlineAccessSetting(process.env.EVIDENCEOS_OIDC_WEB_OFFLINE_ACCESS);
 
-  if (!lifetimes || !sessionKeyConfigured() || !sessionRegistryConfigured() || !issuer || clientId.length < 1 ||
+  if (!lifetimes || offlineAccess === null || !sessionKeyConfigured() || !sessionRegistryConfigured() || !issuer || clientId.length < 1 ||
       clientId.length > 256 || clientSecret.length < 20 ||
       clientSecret.length > 2048 || !apiAudience || apiAudience.length > 256 ||
       apiAudience === clientId) return null;
@@ -51,6 +64,7 @@ export function browserOidcSettings(): BrowserOidcSettings | null {
       apiAudience,
       secureCookies: !insecureLocal,
       lifetimes,
+      offlineAccess,
     };
   } catch {
     return null;
