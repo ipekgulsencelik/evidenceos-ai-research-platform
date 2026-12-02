@@ -70,3 +70,5 @@ The additive DOI verification response can carry `crossref_authors`; the current
 ### Journal citation drafts
 
 Select Verify DOI on a search result, verify the prefilled DOI and title, then choose APA 7 or Vancouver in the journal citation draft panel. Select the read-only text to copy, or download the single-reference UTF-8 TXT draft with review notes. Review the displayed warnings; these are journal-only plain-text drafts, not complete style-conformant reference lists. See [bibliography export](../../docs/bibliography-export.md).
+
+Add a usable journal draft to the reference collection after DOI verification. Add up to 25 unique DOIs across searches; remove or clear entries and download a reference-list TXT draft. APA uses approximate alphabetical order; Vancouver follows addition order, not manuscript citation order. The collection is in memory only and disappears on reload. Review all notes before citing.
