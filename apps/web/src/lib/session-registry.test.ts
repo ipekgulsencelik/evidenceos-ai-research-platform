@@ -1,25 +1,18 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { randomBytes } from "node:crypto";
+
+import { fakeStorage, sessionRecord } from "./session-test-support.ts";
 import {
   createSessionId, RedisSessionRegistry, sessionReconnectDelay, sessionReconnectStrategy,
-  sessionRegistryConfigured, sessionRegistryKey,
+  sessionRefreshLockKey, sessionRegistryConfigured, sessionRegistryKey, sessionTtl,
 } from "./session-registry.ts";
 
 type Store = ConstructorParameters<typeof RedisSessionRegistry>[0];
 
-function fakeStorage() {
-  const data = new Map<string, string>();
-  const mock = {
-    async set(key: string, value: string, options: { NX: true; EX: number }) {
-      if (!options.EX || data.has(key)) return null;
-      data.set(key, value);
-      return "OK";
-    },
-    async exists(key: string) { return data.has(key) ? 1 : 0; },
-    async del(key: string) { return Number(data.delete(key)); },
-  };
-  return { data, registry: new RedisSessionRegistry(mock as unknown as Store) };
+function configureKey(): void {
+  process.env.EVIDENCEOS_WEB_SESSION_KEY = randomBytes(32).toString("base64url");
 }
 
 test("session identifiers are random and Redis keys never expose them", () => {
@@ -27,38 +20,92 @@ test("session identifiers are random and Redis keys never expose them", () => {
   const second = createSessionId();
   assert.notEqual(first, second);
   assert.match(first, /^[A-Za-z0-9_-]{43}$/);
-  assert.match(sessionRegistryKey(first), /^evidenceos:session:v1:[a-f0-9]{64}$/);
+  assert.match(sessionRegistryKey(first), /^evidenceos:session:v2:[a-f0-9]{64}$/);
   assert.ok(!sessionRegistryKey(first).includes(first));
+  assert.ok(!sessionRefreshLockKey(first).includes(first));
+  assert.notEqual(sessionRefreshLockKey(first), sessionRegistryKey(first));
   assert.throws(() => sessionRegistryKey("not-a-session"), /Invalid session ID/);
 });
 
-test("registration is single-use, and revocation rejects copied cookies", async () => {
-  const { registry } = fakeStorage();
+test("registration is single-use, tokens are encrypted at rest, revocation is central", async () => {
+  configureKey();
+  const { data, registry } = fakeStorage();
   const sid = createSessionId();
+  const record = sessionRecord();
   assert.equal(await registry.isActive(sid), false);
-  await registry.register(sid, 120);
+  await registry.register(sid, record, 120);
   assert.equal(await registry.isActive(sid), true);
-  await assert.rejects(registry.register(sid, 120), /collision/);
+  assert.deepEqual(await registry.load(sid), record);
+  const stored = data.get(sessionRegistryKey(sid)) ?? "";
+  assert.ok(!stored.includes(record.accessToken) && !stored.includes(record.refreshToken ?? ""));
+  await assert.rejects(registry.register(sid, record, 120), /collision/);
+  assert.equal(await registry.acquireRefreshLock(sid), true);
   await registry.revoke(sid);
   assert.equal(await registry.isActive(sid), false);
+  assert.equal(data.size, 0, "revocation also drops the refresh lock");
   await registry.revoke(sid); // idempotent
   assert.equal(await registry.isActive(sid), false);
 });
 
-test("invalid TTL and storage outages never allow a session", async () => {
-  const sid = createSessionId();
+test("replace never resurrects a revoked session", async () => {
+  configureKey();
   const { registry } = fakeStorage();
-  await assert.rejects(registry.register(sid, 0), /Invalid session TTL/);
-  await assert.rejects(registry.register(sid, 601), /Invalid session TTL/);
-  await assert.rejects(registry.register(sid, 1.2), /Invalid session TTL/);
+  const sid = createSessionId();
+  assert.equal(await registry.replace(sid, sessionRecord(), 60), false);
+  await registry.register(sid, sessionRecord(), 60);
+  const updated = sessionRecord({ accessToken: "rotated-access-token" });
+  assert.equal(await registry.replace(sid, updated, 60), true);
+  assert.equal((await registry.load(sid))?.accessToken, "rotated-access-token");
+  await registry.revoke(sid);
+  assert.equal(await registry.replace(sid, updated, 60), false);
+  assert.equal(await registry.isActive(sid), false);
+});
+
+test("activity slides the idle timeout but never past the absolute expiry", async () => {
+  configureKey();
+  const { registry, ttl } = fakeStorage();
+  const now = Math.floor(Date.now() / 1000);
+  const sid = createSessionId();
+  await registry.register(sid, sessionRecord({ expiresAt: now + 7200 }), 60);
+  assert.equal(await registry.touch(sid, 1800), true);
+  assert.equal(ttl.get(sessionRegistryKey(sid)), 1800);
+
+  const ending = createSessionId();
+  await registry.register(ending, sessionRecord({ expiresAt: now + 100 }), 60);
+  assert.equal(await registry.touch(ending, 1800), true);
+  assert.ok((ttl.get(sessionRegistryKey(ending)) ?? 0) <= 100);
+  assert.equal(await registry.touch(createSessionId(), 1800), false);
+
+  assert.equal(sessionTtl({ expiresAt: now + 50 }, 1800, now), 50);
+  assert.equal(sessionTtl({ expiresAt: now + 9000 }, 1800, now), 1800);
+});
+
+test("only one refresh lock holder at a time", async () => {
+  const { registry } = fakeStorage();
+  const sid = createSessionId();
+  assert.equal(await registry.acquireRefreshLock(sid), true);
+  assert.equal(await registry.acquireRefreshLock(sid), false);
+  await registry.releaseRefreshLock(sid);
+  assert.equal(await registry.acquireRefreshLock(sid), true);
+});
+
+test("invalid TTL, corrupt records and storage outages never allow a session", async () => {
+  configureKey();
+  const sid = createSessionId();
+  const { data, registry } = fakeStorage();
+  await assert.rejects(registry.register(sid, sessionRecord(), 0), /Invalid session TTL/);
+  await assert.rejects(registry.register(sid, sessionRecord(), 604801), /Invalid session TTL/);
+  await assert.rejects(registry.register(sid, sessionRecord(), 1.2), /Invalid session TTL/);
+  data.set(sessionRegistryKey(sid), "1"); // legacy v1-style or tampered value
+  assert.equal(await registry.isActive(sid), false);
+  const offline = async () => { throw new Error("redis offline"); };
   const unavailable = new RedisSessionRegistry({
-    exists: async () => { throw new Error("redis offline"); },
-    set: async () => { throw new Error("redis offline"); },
-    del: async () => { throw new Error("redis offline"); },
+    get: offline, set: offline, del: offline, expire: offline,
   } as unknown as Store);
   await assert.rejects(unavailable.isActive(sid), /redis offline/);
-  await assert.rejects(unavailable.register(sid, 100), /redis offline/);
+  await assert.rejects(unavailable.register(sid, sessionRecord(), 100), /redis offline/);
   await assert.rejects(unavailable.revoke(sid), /redis offline/);
+  await assert.rejects(unavailable.touch(sid, 100), /redis offline/);
 });
 
 test("OIDC store requires strong password and secure production transport", () => {

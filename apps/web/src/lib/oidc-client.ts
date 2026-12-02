@@ -2,8 +2,9 @@
  * or the redirect origin from incoming Host / X-Forwarded-* request headers.
  */
 import * as oidc from "openid-client";
-import { sessionKeyConfigured } from "./oidc-session";
+import { type SessionLifetimes, sessionKeyConfigured, sessionLifetimes } from "./oidc-session";
 import { sessionRegistryConfigured } from "./session-registry";
+import { InvalidRefreshGrant, type RefreshedTokens } from "./session-tokens";
 
 export interface BrowserOidcSettings {
   issuer: string;
@@ -13,6 +14,7 @@ export interface BrowserOidcSettings {
   callbackUrl: string;
   apiAudience: string;
   secureCookies: boolean;
+  lifetimes: SessionLifetimes;
 }
 
 export function browserOidcSettings(): BrowserOidcSettings | null {
@@ -22,8 +24,9 @@ export function browserOidcSettings(): BrowserOidcSettings | null {
   const clientSecret = process.env.EVIDENCEOS_OIDC_WEB_CLIENT_SECRET || "";
   const origin = process.env.EVIDENCEOS_WEB_ORIGIN || "";
   const apiAudience = process.env.EVIDENCEOS_OIDC_AUDIENCE || "";
+  const lifetimes = sessionLifetimes();
 
-  if (!sessionKeyConfigured() || !sessionRegistryConfigured() || !issuer || clientId.length < 1 ||
+  if (!lifetimes || !sessionKeyConfigured() || !sessionRegistryConfigured() || !issuer || clientId.length < 1 ||
       clientId.length > 256 || clientSecret.length < 20 ||
       clientSecret.length > 2048 || !apiAudience || apiAudience.length > 256 ||
       apiAudience === clientId) return null;
@@ -47,6 +50,7 @@ export function browserOidcSettings(): BrowserOidcSettings | null {
       callbackUrl: origin + "/auth/callback",
       apiAudience,
       secureCookies: !insecureLocal,
+      lifetimes,
     };
   } catch {
     return null;
@@ -62,4 +66,36 @@ export async function discoverProvider(settings: BrowserOidcSettings): Promise<o
     oidc.ClientSecretPost(settings.clientSecret),
     { timeout: 5000 },
   );
+}
+
+function boundedToken(value: unknown): value is string {
+  return typeof value === "string" && value.length >= 1 && value.length <= 8192;
+}
+
+/** Redeem a refresh token at the pinned provider. Never called from the browser. */
+export async function refreshAccessToken(
+  settings: BrowserOidcSettings,
+  refreshToken: string,
+): Promise<RefreshedTokens> {
+  const config = await discoverProvider(settings);
+  let tokens: Awaited<ReturnType<typeof oidc.refreshTokenGrant>>;
+  try {
+    tokens = await oidc.refreshTokenGrant(config, refreshToken);
+  } catch (cause) {
+    if (cause instanceof oidc.ResponseBodyError && cause.error === "invalid_grant") {
+      throw new InvalidRefreshGrant("Refresh token rejected");
+    }
+    throw cause;
+  }
+  if (!boundedToken(tokens.access_token) || tokens.token_type?.toLowerCase() !== "bearer" ||
+      typeof tokens.expires_in !== "number" || !Number.isFinite(tokens.expires_in) ||
+      tokens.expires_in < 60 ||
+      (tokens.refresh_token !== undefined && !boundedToken(tokens.refresh_token))) {
+    throw new Error("Unusable token refresh response");
+  }
+  return {
+    accessToken: tokens.access_token,
+    expiresIn: Math.floor(tokens.expires_in),
+    refreshToken: tokens.refresh_token,
+  };
 }

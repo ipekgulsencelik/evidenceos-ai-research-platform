@@ -27,7 +27,6 @@ function configureOidc(): string {
 function activeCookie(): string {
   const encrypted = sealCookie(SESSION_COOKIE, {
     sid: randomBytes(32).toString("base64url"),
-    accessToken: "access-token-kept-confidential",
     expiresAt: Math.floor(Date.now() / 1000) + 300,
   });
   return SESSION_COOKIE + "=" + encrypted;

@@ -14,9 +14,10 @@ that suite intentionally performs more operations and may be throttled.
 
 First confirm the standard Keycloak staging stack is healthy. The test
 creates **its own fresh browser login** and does not depend on how long the
-user's Chrome session has been open. The EvidenceOS browser session lasts
-at most ten minutes, so a long-lived manual DevTools tab can return
-`401 Unauthorized` before reaching the quota.
+user's Chrome session has been open. The EvidenceOS browser session ends
+after 30 minutes without requests (and at most 8 hours after sign-in) by
+default, so a long-idle manual DevTools tab can return `401 Unauthorized`
+before reaching the quota.
 
 ```powershell
 docker compose --env-file .env.oidc-staging -f compose.oidc-staging.yaml -f compose.oidc-rate-limit-test.yaml up -d --no-deps --force-recreate api
@@ -44,7 +45,7 @@ cd ../..
 ```
 
 The manual Chrome Console loop remains an optional debugging method, but
-an expired session cannot demonstrate rate limiting. Do not interpret ten
+an expired or idle-timed-out session cannot demonstrate rate limiting. Do not interpret ten
 consecutive `401` statuses as a Redis rate-limit failure.
 
 ## Always restore the original staging configuration
