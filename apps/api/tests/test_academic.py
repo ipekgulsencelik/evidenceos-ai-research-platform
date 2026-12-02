@@ -275,3 +275,67 @@ def test_openalex_preserves_author_identity_without_guessing_names() -> None:
     assert work.author_details[0].orcid == "https://orcid.org/0000-0002-1825-0097"
     assert work.author_details[1].orcid is None
     assert len(work.author_details) == 2
+
+
+@pytest.mark.parametrize(
+    ("expected_title", "reported_doi", "expected_count"),
+    [
+        ("A study", "10.1000/XYZ", 2),
+        ("  A STUDY  ", "10.1000/xyz", 2),
+        ("A study.", "10.1000/xyz", 0),
+        ("Other study", "10.1000/xyz", 0),
+        (None, "10.1000/xyz", 0),
+        ("A study", None, 0),
+    ],
+)
+@pytest.mark.asyncio
+async def test_crossref_author_enrichment_requires_consistent_metadata(
+    expected_title: str | None, reported_doi: str | None, expected_count: int
+) -> None:
+    message = {
+        "DOI": reported_doi,
+        "title": ["A study"],
+        "author": [
+            {"given": "Ada", "family": "Example", "ORCID": "https://orcid.org/example"},
+            {"name": "Research Group"},
+        ],
+    }
+    transport = httpx.MockTransport(lambda request: httpx.Response(200, json={"message": message}))
+    async with httpx.AsyncClient(transport=transport) as client:
+        check = await VerifyCitation(CrossrefCitationAdapter(client)).execute(
+            "10.1000/xyz", expected_title
+        )
+    assert len(check.crossref_authors) == expected_count
+    if expected_count:
+        assert check.crossref_authors[0].given_name == "Ada"
+        assert check.crossref_authors[0].family_name == "Example"
+        assert check.crossref_authors[1].literal_name == "Research Group"
+
+
+@pytest.mark.parametrize("reported_doi", ["10.1000/other", "not-a-doi", 123])
+@pytest.mark.asyncio
+async def test_crossref_rejects_inconsistent_reported_doi(reported_doi: object) -> None:
+    transport = httpx.MockTransport(
+        lambda request: httpx.Response(
+            200, json={"message": {"DOI": reported_doi, "title": ["A study"]}}
+        )
+    )
+    async with httpx.AsyncClient(transport=transport) as client:
+        with pytest.raises(AcademicProviderError):
+            await CrossrefCitationAdapter(client).lookup("10.1000/xyz")
+
+
+@pytest.mark.asyncio
+async def test_crossref_does_not_export_partial_author_list() -> None:
+    message = {
+        "DOI": "10.1000/xyz",
+        "title": ["A study"],
+        "author": [{"given": "Ada", "family": "Example"}, {"given": "Unknown"}],
+    }
+    transport = httpx.MockTransport(lambda request: httpx.Response(200, json={"message": message}))
+    async with httpx.AsyncClient(transport=transport) as client:
+        check = await VerifyCitation(CrossrefCitationAdapter(client)).execute(
+            "10.1000/xyz", "A study"
+        )
+    assert check.status is CitationStatus.VERIFIED
+    assert not check.crossref_authors
