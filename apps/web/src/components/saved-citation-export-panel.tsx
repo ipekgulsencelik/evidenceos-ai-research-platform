@@ -1,23 +1,26 @@
 "use client";
 
 import { useState } from "react";
-import { downloadTextArtifact } from "@/lib/browser-download";
-import { exportSavedCitations, type SavedExportFormat } from "@/lib/saved-citation-export";
+import { downloadTextArtifact, downloadDocxArtifact } from "@/lib/browser-download";
+import { exportSavedCitations, exportSavedDocx, type SavedExportFormat } from "@/lib/saved-citation-export";
 import type { SavedCitation } from "@/lib/saved-citations";
 import { COLLECTION_LIMIT } from "@/lib/citation-collection";
 
-const formats: readonly { value: SavedExportFormat; label: string }[] = [
+type ExportChoice = SavedExportFormat | "apa7-docx" | "vancouver-docx";
+const formats: readonly { value: ExportChoice; label: string }[] = [
   { value: "apa7-txt", label: "APA 7 draft (.txt)" },
   { value: "apa7-html", label: "APA 7 formatted draft (.html)" },
   { value: "vancouver-txt", label: "Vancouver draft (.txt)" },
   { value: "vancouver-html", label: "Vancouver formatted draft (.html)" },
+  { value: "apa7-docx", label: "APA 7 Word draft (.docx)" },
+  { value: "vancouver-docx", label: "Vancouver Word draft (.docx)" },
   { value: "bibtex", label: "BibTeX (.bib)" },
   { value: "ris", label: "RIS (.ris)" },
 ];
 
 export function SavedCitationExportPanel({ projectId, entries }: { projectId: string; entries: readonly SavedCitation[] }) {
   const [selected, setSelected] = useState<string[]>([]);
-  const [format, setFormat] = useState<SavedExportFormat>("apa7-html");
+  const [format, setFormat] = useState<ExportChoice>("apa7-html");
   const [error, setError] = useState("");
   const active = selected.flatMap(doi => entries.filter(entry => entry.doi === doi));
   function toggle(doi: string) {
@@ -30,7 +33,11 @@ export function SavedCitationExportPanel({ projectId, entries }: { projectId: st
   }
   function download() {
     setError("");
-    try { downloadTextArtifact(exportSavedCitations(projectId, active, format)); }
+    try {
+      if (format === "apa7-docx" || format === "vancouver-docx") {
+        downloadDocxArtifact(exportSavedDocx(projectId, active, format === "apa7-docx" ? "apa7" : "vancouver"));
+      } else downloadTextArtifact(exportSavedCitations(projectId, active, format));
+    }
     catch (cause) { setError(cause instanceof Error ? cause.message : "Export failed."); }
   }
   return (
