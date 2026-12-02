@@ -16,7 +16,7 @@ Features marked **AI** send selected source quotations (never PDF binaries) to G
 | Feature | What it does | Details |
 | --- | --- | --- |
 | Literature search | OpenAlex search, up to 25 results with author, year, DOI and source metadata | — |
-| DOI check | Compares Crossref metadata (including exact titles) and reports verified, mismatch or unverified states | [below](#doi-verification-means-metadata-only) |
+| DOI check | Compares Crossref metadata and reports verified, mismatch or unverified states; strict DOI/title consistency enables [structured author enrichment](docs/crossref-author-enrichment.md) | [below](#doi-verification-means-metadata-only) |
 | Metadata matrix | Comparison table of search results (title, authors, year, DOI, source) with formula-safe CSV export. Metadata only: no study results or methods | [evidence-review](docs/evidence-review.md) |
 | Bibliography export | Browser-local RIS and BibTeX export of current results, de-duplicated; includes available journal, type, volume, issue and page metadata. Ordered source-reported author IDs and ORCID values are available in the search API. Records may be incomplete and are not verified citations | [bibliography-export](docs/bibliography-export.md) |
 
