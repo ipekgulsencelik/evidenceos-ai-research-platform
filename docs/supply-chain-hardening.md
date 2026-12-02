@@ -25,7 +25,12 @@ Compose files, CI services and test/drill scripts is pinned to its
 multi-architecture index digest (`tag@sha256:...`), except the opt-in
 Keycloak staging image, which stays on its exact version tag
 (`quay.io/keycloak/keycloak:26.8.2`). `.github/dependabot.yml` proposes
-weekly SHA/digest updates as reviewable PRs. Image references embedded in
+weekly updates as reviewable PRs: any GitHub Actions release, but for
+container images only digest refreshes and patch releases of the pinned tag.
+Dependabot reads Docker tags as versions (`3.12-slim` -> `3.15-slim` is a
+"minor" bump), so major and minor image updates are ignored; changing the
+Python, Node, uv, PostgreSQL or Redis version is a deliberate change with its
+own compatibility or data-migration plan. Image references embedded in
 workflow `run:` steps and scripts are not covered by Dependabot and must be
 updated together with the matching Compose/CI service pin. Pins were
 resolved from the upstream registries, not independently re-verified;
