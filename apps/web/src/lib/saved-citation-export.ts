@@ -4,14 +4,19 @@ import { bibliographyArtifact, collectionArtifact, type TextDownloadArtifact } f
 import { COLLECTION_LIMIT, type CitationEntry } from "./citation-collection";
 import { previewSavedJournalCitation, type JournalCitationStyle } from "./journal-citation";
 import { richCollectionArtifact } from "./rich-citation";
+import { docxCollectionArtifact, type DocxArtifact } from "./docx-citation";
 import { isSavedCitationList, type SavedCitation } from "./saved-citations";
 
 export type SavedExportFormat = "apa7-txt" | "apa7-html" | "vancouver-txt" | "vancouver-html" | "bibtex" | "ris";
 
-export function exportSavedCitations(projectId: string, entries: readonly SavedCitation[], format: SavedExportFormat): TextDownloadArtifact {
+function validateSelection(projectId: string, entries: readonly SavedCitation[]): void {
   if (!entries.length || entries.length > COLLECTION_LIMIT || !isSavedCitationList(entries, projectId)) {
     throw new Error("Select 1–25 unique references from this project.");
   }
+}
+
+export function exportSavedCitations(projectId: string, entries: readonly SavedCitation[], format: SavedExportFormat): TextDownloadArtifact {
+  validateSelection(projectId, entries);
   if (format === "bibtex" || format === "ris") {
     return bibliographyArtifact(exportSavedBibliography(entries, format), format);
   }
@@ -19,7 +24,12 @@ export function exportSavedCitations(projectId: string, entries: readonly SavedC
     throw new Error("Unsupported reference format.");
   }
   const style: JournalCitationStyle = format.startsWith("apa7") ? "apa7" : "vancouver";
-  const drafts: CitationEntry[] = entries.map(entry => {
+  const drafts = savedDrafts(entries);
+  return format.endsWith("-html") ? richCollectionArtifact(drafts, style) : collectionArtifact(drafts, style);
+}
+
+function savedDrafts(entries: readonly SavedCitation[]): CitationEntry[] {
+  return entries.map(entry => {
     const apa = previewSavedJournalCitation(entry, "apa7");
     const vancouver = previewSavedJournalCitation(entry, "vancouver");
     if (!apa.ok || !vancouver.ok || entry.publication_year === null) {
@@ -33,5 +43,9 @@ export function exportSavedCitations(projectId: string, entries: readonly SavedC
       warnings: { apa7: apa.warnings, vancouver: vancouver.warnings },
     };
   });
-  return format.endsWith("-html") ? richCollectionArtifact(drafts, style) : collectionArtifact(drafts, style);
+}
+
+export function exportSavedDocx(projectId: string, entries: readonly SavedCitation[], style: JournalCitationStyle): DocxArtifact {
+  validateSelection(projectId, entries);
+  return docxCollectionArtifact(savedDrafts(entries), style);
 }
