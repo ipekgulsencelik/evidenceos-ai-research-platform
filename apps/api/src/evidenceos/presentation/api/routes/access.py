@@ -11,10 +11,12 @@ from evidenceos.application.use_cases.access import ManageProjectMemberships
 from evidenceos.domain.entities.access import (
     AccessDecisionEvent,
     Principal,
+    ProjectAction,
     ProjectMembership,
     ProjectRole,
 )
 from evidenceos.domain.ports.repositories import UnitOfWorkFactory
+from evidenceos.presentation.api.access import project_permission
 from evidenceos.presentation.api.dependencies import get_uow_factory
 from evidenceos.presentation.api.security import validate_service_credential
 
@@ -46,7 +48,11 @@ class AccessDecisionResponse(BaseModel):
         )
 
 
-@router.get("/access-audit", response_model=list[AccessDecisionResponse])
+@router.get(
+    "/access-audit",
+    response_model=list[AccessDecisionResponse],
+    dependencies=[project_permission(ProjectAction.MANAGE_MEMBERS)],
+)
 async def access_decisions(
     project_id: UUID,
     factory: Annotated[UnitOfWorkFactory, Depends(get_uow_factory)],
@@ -96,7 +102,11 @@ class ProjectMemberRoleRequest(BaseModel):
 MemberKey = Annotated[str, Path(pattern=r"^[a-f0-9]{64}$", min_length=64, max_length=64)]
 
 
-@router.get("/memberships", response_model=list[ProjectMemberResponse])
+@router.get(
+    "/memberships",
+    response_model=list[ProjectMemberResponse],
+    dependencies=[project_permission(ProjectAction.MANAGE_MEMBERS)],
+)
 async def list_project_members(
     project_id: UUID,
     request: Request,
@@ -109,7 +119,11 @@ async def list_project_members(
     return [ProjectMemberResponse.from_entity(row) for row in entries]
 
 
-@router.put("/memberships/{member_key}", response_model=ProjectMemberResponse)
+@router.put(
+    "/memberships/{member_key}",
+    response_model=ProjectMemberResponse,
+    dependencies=[project_permission(ProjectAction.MANAGE_MEMBERS)],
+)
 async def assign_project_member(
     project_id: UUID,
     member_key: MemberKey,
@@ -128,7 +142,11 @@ async def assign_project_member(
     return ProjectMemberResponse.from_entity(member)
 
 
-@router.delete("/memberships/{member_key}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/memberships/{member_key}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[project_permission(ProjectAction.MANAGE_MEMBERS)],
+)
 async def revoke_project_member(
     project_id: UUID,
     member_key: MemberKey,

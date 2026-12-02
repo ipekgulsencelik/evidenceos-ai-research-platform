@@ -13,9 +13,11 @@ from evidenceos.application.use_cases.workspace import (
     SaveReviewCommand,
     SaveReviewRevision,
 )
+from evidenceos.domain.entities.access import ProjectAction
 from evidenceos.domain.ports.document import DocumentTextExtractor
 from evidenceos.domain.ports.literature import LiteratureAnalyst
 from evidenceos.domain.ports.repositories import UnitOfWorkFactory
+from evidenceos.presentation.api.access import project_permission
 from evidenceos.presentation.api.dependencies import get_uow_factory
 from evidenceos.presentation.api.routes.literature import (
     extract_pdf_profile,
@@ -35,6 +37,7 @@ router = APIRouter(prefix="/projects/{project_id}/literature", tags=["research w
     "/analyze-pdf",
     status_code=status.HTTP_201_CREATED,
     response_model=SavedLiteratureResponse,
+    dependencies=[project_permission(ProjectAction.WRITE)],
 )
 async def analyze_and_save_pdf(
     project_id: UUID,
@@ -58,7 +61,11 @@ async def analyze_and_save_pdf(
     return SavedLiteratureResponse.from_entity(saved)
 
 
-@router.get("", response_model=list[SavedLiteratureResponse])
+@router.get(
+    "",
+    response_model=list[SavedLiteratureResponse],
+    dependencies=[project_permission(ProjectAction.READ)],
+)
 async def list_saved_literature(
     project_id: UUID,
     uow_factory: Annotated[UnitOfWorkFactory, Depends(get_uow_factory)],
@@ -68,7 +75,11 @@ async def list_saved_literature(
     return [SavedLiteratureResponse.from_entity(entry) for entry in items]
 
 
-@router.get("/{entry_id}", response_model=SavedLiteratureResponse)
+@router.get(
+    "/{entry_id}",
+    response_model=SavedLiteratureResponse,
+    dependencies=[project_permission(ProjectAction.READ)],
+)
 async def get_saved_literature(
     project_id: UUID,
     entry_id: UUID,
@@ -82,6 +93,7 @@ async def get_saved_literature(
     "/{entry_id}/reviews",
     status_code=status.HTTP_201_CREATED,
     response_model=ReviewRevisionResponse,
+    dependencies=[project_permission(ProjectAction.REVIEW)],
 )
 async def create_review_revision(
     project_id: UUID,
@@ -102,7 +114,11 @@ async def create_review_revision(
     return ReviewRevisionResponse.from_entity(revision)
 
 
-@router.get("/{entry_id}/reviews", response_model=list[ReviewRevisionResponse])
+@router.get(
+    "/{entry_id}/reviews",
+    response_model=list[ReviewRevisionResponse],
+    dependencies=[project_permission(ProjectAction.READ)],
+)
 async def get_review_history(
     project_id: UUID,
     entry_id: UUID,

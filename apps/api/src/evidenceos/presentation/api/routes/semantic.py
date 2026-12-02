@@ -6,9 +6,11 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Request
 
 from evidenceos.application.use_cases.semantic import CompareSemanticEvidence
+from evidenceos.domain.entities.access import ProjectAction
 from evidenceos.domain.ports.repositories import UnitOfWorkFactory
 from evidenceos.domain.ports.semantic import SemanticGapAnalyst
 from evidenceos.infrastructure.providers.groq_semantic import GroqSemanticGapAnalyst
+from evidenceos.presentation.api.access import project_permission
 from evidenceos.presentation.api.dependencies import get_uow_factory
 from evidenceos.presentation.api.semantic_schemas import (
     SemanticComparisonRequest,
@@ -26,7 +28,11 @@ def get_semantic_analyst(request: Request) -> SemanticGapAnalyst:
     )
 
 
-@router.post("/semantic-gaps", response_model=SemanticGapReportResponse)
+@router.post(
+    "/semantic-gaps",
+    response_model=SemanticGapReportResponse,
+    dependencies=[project_permission(ProjectAction.WRITE)],
+)
 async def compare_semantic_gaps(
     project_id: UUID,
     payload: SemanticComparisonRequest,

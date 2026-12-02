@@ -11,8 +11,10 @@ from evidenceos.application.use_cases.library import (
     UpdateCatalogCommand,
     UpdateLibraryMetadata,
 )
+from evidenceos.domain.entities.access import ProjectAction
 from evidenceos.domain.entities.library import ReadingStatus
 from evidenceos.domain.ports.repositories import UnitOfWorkFactory
+from evidenceos.presentation.api.access import project_permission
 from evidenceos.presentation.api.dependencies import get_uow_factory
 from evidenceos.presentation.api.library_schemas import (
     CompareGapsRequest,
@@ -25,7 +27,11 @@ from evidenceos.presentation.api.library_schemas import (
 router = APIRouter(prefix="/projects/{project_id}", tags=["research library"])
 
 
-@router.get("/library", response_model=list[LibraryItemResponse])
+@router.get(
+    "/library",
+    response_model=list[LibraryItemResponse],
+    dependencies=[project_permission(ProjectAction.READ)],
+)
 async def list_library(
     project_id: UUID,
     uow_factory: Annotated[UnitOfWorkFactory, Depends(get_uow_factory)],
@@ -40,7 +46,11 @@ async def list_library(
     return [LibraryItemResponse.from_entity(item) for item in items]
 
 
-@router.put("/library/{entry_id}", response_model=LibraryMetadataResponse)
+@router.put(
+    "/library/{entry_id}",
+    response_model=LibraryMetadataResponse,
+    dependencies=[project_permission(ProjectAction.WRITE)],
+)
 async def update_library_metadata(
     project_id: UUID,
     entry_id: UUID,
@@ -58,7 +68,11 @@ async def update_library_metadata(
     return LibraryMetadataResponse.from_entity(metadata)
 
 
-@router.post("/research-gaps", response_model=GapComparisonResponse)
+@router.post(
+    "/research-gaps",
+    response_model=GapComparisonResponse,
+    dependencies=[project_permission(ProjectAction.WRITE)],
+)
 async def compare_research_coverage(
     project_id: UUID,
     payload: CompareGapsRequest,
