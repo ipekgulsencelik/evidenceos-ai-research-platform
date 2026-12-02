@@ -63,14 +63,29 @@ class CitationMetadataResponse(BaseModel):
     source_url: str
 
 
+class CitationAuthorResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    given_name: str | None = None
+    family_name: str | None = None
+    literal_name: str | None = None
+    orcid: str | None = None
+
+
 class CitationCheckResponse(BaseModel):
     doi: str
     status: CitationStatus
     metadata: CitationMetadataResponse | None
+    crossref_authors: list[CitationAuthorResponse] = Field(default_factory=list)
 
     @classmethod
     def from_entity(cls, value: CitationCheck) -> "CitationCheckResponse":
         return cls.model_validate(
-            {"doi": value.doi, "status": value.status, "metadata": value.metadata},
+            {
+                "doi": value.doi,
+                "status": value.status,
+                "metadata": value.metadata,
+                "crossref_authors": value.crossref_authors,
+            },
             from_attributes=True,
         )

@@ -36,7 +36,19 @@ class VerifyCitation:
             actual = self._normalize_title(metadata.title)
             if not expected or SequenceMatcher(None, expected, actual).ratio() < 0.90:
                 status = CitationStatus.TITLE_MISMATCH
-        return CitationCheck(normalized_doi, status, metadata)
+        # Enrichment is stricter than the legacy similarity-based DOI check.
+        # Require an explicitly supplied title, matching after whitespace/case
+        # normalization, without ignoring punctuation or words.
+        authors = (
+            metadata.authors
+            if expected_title
+            and status is CitationStatus.VERIFIED
+            and metadata.doi == normalized_doi
+            and " ".join(expected_title.casefold().split())
+            == " ".join(metadata.title.casefold().split())
+            else ()
+        )
+        return CitationCheck(normalized_doi, status, metadata, authors)
 
     @staticmethod
     def _normalize_title(value: str) -> str:

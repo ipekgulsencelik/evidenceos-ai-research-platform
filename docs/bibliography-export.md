@@ -23,3 +23,5 @@ The initial export was merged in PR #58. The metadata expansion requires its own
 Normalization and deduplication run once before dispatch to the typed RIS or BibTeX strategy. Unsupported keys are rejected, including inherited object properties. Both strategies retain their original separators and deterministic export keys. No additional dependency or request is introduced.
 
 APA 7 and Vancouver remain pending authoritative structured author names and style-specific acceptance tests.
+
+The DOI verification API now has a separate [Crossref author enrichment](crossref-author-enrichment.md) contract. It is not automatically merged with OpenAlex export records; style formatting and browser integration remain pending.

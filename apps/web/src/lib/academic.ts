@@ -30,10 +30,18 @@ export interface CitationMetadata {
   source_url: string;
 }
 
+export interface CitationAuthor {
+  given_name: string | null;
+  family_name: string | null;
+  literal_name: string | null;
+  orcid: string | null;
+}
+
 export interface CitationCheck {
   doi: string;
   status: CitationStatus;
   metadata: CitationMetadata | null;
+  crossref_authors?: CitationAuthor[];
 }
 
 export function validateSearch(query: string, limit: number): string | null {

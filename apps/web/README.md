@@ -64,3 +64,5 @@ See [scientific literature intelligence](../../docs/scientific-literature-intell
 [Research workspace](../../docs/research-workspace.md) · [Research library](../../docs/research-library-gap-analysis.md) · [OIDC browser login](../../docs/oidc-browser-pkce.md) · [Master roadmap](../../docs/roadmap.md).
 
 The bibliography engine uses separate RIS and BibTeX strategies behind an internal typed registry. Existing export formats and download behavior remain unchanged. Author display names remain unsplit.
+
+The additive DOI verification response can carry `crossref_authors`; the current UI does not merge these names into bibliography exports. APA/Vancouver formatting and preview remain pending.
