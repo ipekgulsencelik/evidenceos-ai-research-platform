@@ -2,8 +2,8 @@
 
 from fastapi.testclient import TestClient
 
-from evidenceos.domain.entities.access import Principal, ProjectRole, stable_subject_key
 from evidenceos.domain.entities.academic import CitationMetadata
+from evidenceos.domain.entities.access import Principal, ProjectRole, stable_subject_key
 from evidenceos.domain.entities.project import ResearchDomain, ResearchProject
 from evidenceos.infrastructure.config import Settings
 from evidenceos.presentation.api.academic_dependencies import get_citation_provider
@@ -54,7 +54,8 @@ def test_citation_routes_enforce_project_permissions_and_server_verification() -
         assert provider.calls == 0
         assert client.post(url, json={**payload, "verified": True}).status_code == 422
         assert provider.calls == 0
-        assert client.post(url, json={**payload, "expected_title": "Wrong title"}).status_code == 422
+        wrong_title = {**payload, "expected_title": "Wrong title"}
+        assert client.post(url, json=wrong_title).status_code == 422
         assert not repo.items
         saved = client.post(url, json=payload)
         assert saved.status_code == 200
