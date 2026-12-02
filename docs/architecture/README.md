@@ -34,3 +34,5 @@ The journal citation draft module is a pure TypeScript formatter with its own ty
 Text exports separate pure artifact preparation (`citation-download.ts`) from browser delivery (`browser-download.ts`). Both bibliography and journal draft panels use the same bounded UTF-8 contract and object URL cleanup adapter; there is no new backend dependency.
 
 The pure citation collection module validates each candidate with both journal draft strategies, returns immutable add/remove results, and separates style-specific draft ordering from browser delivery. React owns session-only state; the shared download artifact boundary enforces the byte ceiling.
+
+Journal formatters produce typed semantic text spans; plain-text references are derived from the same spans. Collection entries preserve spans for each style. React renders text nodes; the independent HTML artifact renderer escapes all dynamic content and reuses the bounded UTF-8 download adapter.
