@@ -69,4 +69,4 @@ The additive DOI verification response can carry `crossref_authors`; the current
 
 ### Journal citation drafts
 
-Select Verify DOI on a search result, verify the prefilled DOI and title, then choose APA 7 or Vancouver in the journal citation draft panel. Select the read-only text to copy. Review the displayed warnings; these are journal-only plain-text drafts, not complete style-conformant reference lists. See [bibliography export](../../docs/bibliography-export.md).
+Select Verify DOI on a search result, verify the prefilled DOI and title, then choose APA 7 or Vancouver in the journal citation draft panel. Select the read-only text to copy, or download the single-reference UTF-8 TXT draft with review notes. Review the displayed warnings; these are journal-only plain-text drafts, not complete style-conformant reference lists. See [bibliography export](../../docs/bibliography-export.md).
