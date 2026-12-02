@@ -23,6 +23,12 @@ class SavedCitationResponse(BaseModel):
     publication_year: int | None
     authors: list[CitationAuthorResponse]
     verified_at: datetime
+    publication_type: str | None = None
+    journal: str | None = None
+    volume: str | None = None
+    issue: str | None = None
+    pages: str | None = None
+    article_number: str | None = None
 
     @classmethod
     def from_entity(cls, citation: SavedCitation) -> "SavedCitationResponse":

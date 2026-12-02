@@ -3,7 +3,7 @@
 This increment introduces a project-scoped bibliographic identity snapshot, independent of PDF analyses and browser-local formatted drafts. The backend REST API is now implemented; browser integration is implemented.
 
 - The application use case calls the existing Crossref provider and strict title/DOI enrichment path. It does not accept a client-supplied verified flag or author list.
-- The frozen domain entity retains DOI, title, publication year, structured source-reported authors, verification time and project ID. ORCID is provider-reported, not independently verified. Journal/volume/pages and formatted drafts are not persisted yet.
+- The frozen domain entity retains DOI, title, publication year, structured source-reported authors, verification time and project ID. ORCID is provider-reported, not independently verified. Migration 0007 adds nullable Crossref-reported publication type, journal, volume, issue, raw page range and article number. Formatted drafts remain separate.
 - Migration 0006 creates saved_citations with a composite project_id/doi primary key, cascading project foreign key and bounded year constraint.
 - The PostgreSQL adapter uses atomic INSERT ON CONFLICT DO NOTHING. Duplicate saves return the original snapshot; no silent replacement. Every read and delete includes project ID. The caller owns commit/rollback. List reads and total collection size are bounded to 100 per project. A PostgreSQL project-row lock serializes inserts to enforce the quota. Pagination remains pending.
 - Tests cover server-side rejection, duplicate behavior, real PostgreSQL persistence and repository project scoping.
@@ -26,4 +26,8 @@ The academic workspace includes a separate Persistent citation library panel. Ch
 
 ## Remaining gates
 
-CI and browser acceptance, concurrent mutation and live OIDC/provider integration testing, persistent rich metadata and export, and pagination if the project quota is expanded. No public production approval is claimed.
+CI and browser acceptance, concurrent mutation and live OIDC/provider integration testing, persistent styled export, and pagination if the project quota is expanded. No public production approval is claimed.
+
+## Rich metadata policy
+
+New snapshots retain bounded optional Crossref fields only when the provider reports the requested DOI and the strict title/author identity gate passes. Journal names are accepted only for `journal-article`; page strings and article numbers are stored separately without inferring a page range or guessing missing fields. Existing snapshots remain immutable with nullable new columns; duplicate saves do not backfill them. No external refresh or automatic provider calls occur during migration. A dedicated refresh/versioning workflow and styled export remain future work. Downgrading 0007 discards the six added columns.

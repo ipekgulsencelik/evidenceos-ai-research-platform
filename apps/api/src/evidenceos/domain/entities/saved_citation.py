@@ -16,6 +16,12 @@ class SavedCitation:
     publication_year: int | None
     authors: tuple[CitationAuthor, ...]
     verified_at: datetime
+    publication_type: str | None = None
+    journal: str | None = None
+    volume: str | None = None
+    issue: str | None = None
+    pages: str | None = None
+    article_number: str | None = None
 
     @classmethod
     def from_verified(cls, project_id: UUID, check: CitationCheck) -> "SavedCitation":
@@ -51,6 +57,18 @@ class SavedCitation:
                     raise InvalidResearchWorkspace("Ambiguous citation author")
             elif not author.family_name or not author.family_name.strip():
                 raise InvalidResearchWorkspace("Missing citation author family name")
+        for value, maximum in (
+            (metadata.publication_type, 80),
+            (metadata.journal, 500),
+            (metadata.volume, 80),
+            (metadata.issue, 80),
+            (metadata.pages, 160),
+            (metadata.article_number, 80),
+        ):
+            if value is not None and (
+                not value.strip() or len(value) > maximum or any(ord(c) < 32 for c in value)
+            ):
+                raise InvalidResearchWorkspace("Invalid bibliographic metadata field")
         return cls(
             project_id,
             check.doi,
@@ -58,4 +76,10 @@ class SavedCitation:
             metadata.publication_year,
             authors,
             datetime.now(UTC),
+            publication_type=metadata.publication_type,
+            journal=metadata.journal,
+            volume=metadata.volume,
+            issue=metadata.issue,
+            pages=metadata.pages,
+            article_number=metadata.article_number,
         )

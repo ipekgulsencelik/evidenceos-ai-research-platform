@@ -9,11 +9,19 @@ from evidenceos.domain.entities.academic import CitationAuthor, CitationMetadata
 from evidenceos.domain.errors import AcademicProviderError, InvalidDoi
 
 
-def _text(value: object) -> str | None:
+def _text(value: object, maximum: int = 500) -> str | None:
     if not isinstance(value, str):
         return None
     cleaned = " ".join(value.split())
-    return cleaned if cleaned and len(cleaned) <= 500 else None
+    if not cleaned or len(cleaned) > maximum or any(ord(c) < 32 for c in cleaned):
+        return None
+    return cleaned
+
+
+def _container_title(value: object) -> str | None:
+    if not isinstance(value, list) or not value:
+        return None
+    return _text(value[0])
 
 
 def _parse_authors(value: object) -> tuple[CitationAuthor, ...]:
@@ -92,6 +100,16 @@ class CrossrefCitationAdapter:
                 publication_year=year,
                 source_url=f"https://doi.org/{doi}",
                 authors=authors,
+                publication_type=_text(item.get("type"), 80) if reported_doi else None,
+                journal=(
+                    _container_title(item.get("container-title"))
+                    if reported_doi and item.get("type") == "journal-article"
+                    else None
+                ),
+                volume=_text(item.get("volume"), 80) if reported_doi else None,
+                issue=_text(item.get("issue"), 80) if reported_doi else None,
+                pages=_text(item.get("page"), 160) if reported_doi else None,
+                article_number=_text(item.get("article-number"), 80) if reported_doi else None,
             )
         except (httpx.HTTPError, ValueError, TypeError, KeyError, InvalidDoi) as exc:
             raise AcademicProviderError("Crossref lookup temporarily unavailable") from exc

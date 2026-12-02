@@ -136,6 +136,7 @@ function ProjectCitations({ projectId, candidate }: { projectId: string; candida
           {shown.map(entry => <li key={entry.doi} style={{ marginBottom: 12, overflowWrap: "anywhere" }}>
             <strong>{entry.title}</strong><div>{entry.publication_year ?? "Year unavailable"} · {entry.doi}</div>
             <div>{entry.authors.slice(0, 3).map(a => a.literal_name ?? [a.given_name, a.family_name].filter(Boolean).join(" ")).join(", ")}{entry.authors.length > 3 ? " et al." : ""}</div>
+            <div>{[entry.publication_type, entry.journal, entry.volume && "Vol. " + entry.volume, entry.issue && "Issue " + entry.issue, entry.pages && "Pages " + entry.pages, entry.article_number && "Article " + entry.article_number].filter(Boolean).join(" · ") || "Extended publication metadata unavailable"}</div>
             {confirmDoi === entry.doi ? <div><button className="link-btn" type="button" disabled={busy} onClick={() => void remove(entry.doi)}>Confirm remove</button><button className="link-btn" type="button" onClick={() => setConfirmDoi(null)}>Cancel</button></div>
               : <button className="link-btn" type="button" disabled={busy} aria-label={"Remove " + entry.title} onClick={() => setConfirmDoi(entry.doi)}>Remove</button>}
           </li>)}

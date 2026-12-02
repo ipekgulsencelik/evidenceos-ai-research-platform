@@ -76,3 +76,5 @@ Add a usable journal draft to the reference collection after DOI verification. A
 Formatted HTML drafts can be downloaded for single references and collections. APA journal/volume italics and a half-inch hanging indent are generated from semantic text spans, not raw provider HTML. Open the HTML in a browser or compatible word processor and review formatting; native DOCX and Word acceptance are not yet verified.
 
 The Persistent citation library panel saves verified bibliographic identities to a selected academic project. It is distinct from the temporary APA/Vancouver collection. The existing backend roles are authoritative; the browser gateway checks project/DOI response consistency. Browser acceptance and persistent styled export remain pending.
+
+The persistent citation panel displays source-reported journal, publication type, volume, issue, page string and article number when available. Legacy/missing metadata remains absent; no guessed values or automatic refresh.
