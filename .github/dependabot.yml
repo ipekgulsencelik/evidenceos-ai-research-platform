@@ -1,5 +1,12 @@
 # Keeps SHA-pinned GitHub Actions and digest-pinned container images current.
 # Each update arrives as a reviewable PR that runs the full CI.
+#
+# Container images: only digest refreshes and patch releases of the pinned
+# tag. Dependabot reads Docker tags as versions, so "3.12-slim" -> "3.15-slim"
+# counts as a *minor* bump and "16-alpine" -> "19-alpine" as a major one.
+# Runtime and database version changes (Python, Node, uv, PostgreSQL, Redis)
+# need compatibility work or a data migration, so they are done deliberately,
+# not by automated PRs.
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -16,6 +23,9 @@ updates:
       - /apps/web
     schedule:
       interval: weekly
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
     groups:
       dockerfile-base-images:
         patterns: ["*"]
@@ -24,6 +34,9 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
     groups:
       compose-images:
         patterns: ["*"]
