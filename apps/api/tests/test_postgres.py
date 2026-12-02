@@ -295,3 +295,48 @@ async def test_postgres_owner_membership_grant_listing_and_revocation() -> None:
             assert any(event.action == "membership.revoke" for event in actions)
     finally:
         await engine.dispose()
+
+
+@pytest.mark.integration
+@pytest.mark.asyncio
+async def test_postgres_saved_citations_project_isolation_and_roundtrip() -> None:
+    """Migration 0006: same DOI in two projects; scoped deletion and idempotency."""
+    from evidenceos.application.use_cases.saved_citations import SaveVerifiedCitation
+    from evidenceos.domain.errors import InvalidResearchWorkspace
+    from evidenceos.infrastructure.db.saved_citations import PostgresSavedCitationRepository
+    from tests.test_saved_citations import METADATA, Provider
+
+    dsn = os.getenv("EVIDENCEOS_TEST_DATABASE_URL")
+    if not dsn:
+        pytest.skip("requires an explicit disposable PostgreSQL database")
+    engine = create_async_engine(dsn)
+    try:
+        sessions = async_sessionmaker(engine, expire_on_commit=False)
+
+        def factory() -> SqlAlchemyUnitOfWork:
+            return SqlAlchemyUnitOfWork(sessions)
+
+        first = await CreateProject(factory).execute(
+            CreateProjectCommand("Citation project A", ResearchDomain.ACADEMIC)
+        )
+        second = await CreateProject(factory).execute(
+            CreateProjectCommand("Citation project B", ResearchDomain.ACADEMIC)
+        )
+        async with sessions.begin() as session:
+            repo = PostgresSavedCitationRepository(session)
+            service = SaveVerifiedCitation(Provider(), repo)
+            saved = await service.execute(first.id, METADATA.doi, METADATA.title)
+            assert await repo.get(second.id, saved.doi) is None
+            assert not await repo.delete(second.id, saved.doi)
+            assert await service.execute(first.id, saved.doi, saved.title) == saved
+            await service.execute(second.id, saved.doi, saved.title)
+        async with sessions.begin() as session:
+            repo = PostgresSavedCitationRepository(session)
+            assert await repo.list_for_project(first.id) == [saved]
+            assert await repo.delete(first.id, saved.doi)
+            assert await repo.get(first.id, saved.doi) is None
+            assert len(await repo.list_for_project(second.id)) == 1
+            with pytest.raises(InvalidResearchWorkspace):
+                await repo.list_for_project(second.id, limit=101)
+    finally:
+        await engine.dispose()
