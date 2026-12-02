@@ -50,6 +50,7 @@ from evidenceos.presentation.api.routes.literature import router as literature_r
 from evidenceos.presentation.api.routes.methodology import router as methodology_router
 from evidenceos.presentation.api.routes.projects import router as projects_router
 from evidenceos.presentation.api.routes.quality import router as quality_router
+from evidenceos.presentation.api.routes.saved_citations import router as saved_citations_router
 from evidenceos.presentation.api.routes.semantic import router as semantic_router
 from evidenceos.presentation.api.routes.workspace import router as workspace_router
 
@@ -223,6 +224,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         workspace_router,
         library_router,
         semantic_router,
+        saved_citations_router,
         methodology_router,
         quality_router,
         access_router,

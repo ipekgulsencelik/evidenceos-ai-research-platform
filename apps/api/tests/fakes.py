@@ -11,11 +11,13 @@ from evidenceos.domain.entities.access import (
 from evidenceos.domain.entities.library import LibraryMetadata
 from evidenceos.domain.entities.project import ResearchProject
 from evidenceos.domain.entities.quality import QualityDimension, QualityReviewRevision
+from evidenceos.domain.entities.saved_citation import SavedCitation
 from evidenceos.domain.entities.workspace import LiteratureEntry, ReviewRevision
 from evidenceos.domain.ports.access import AccessAuditRepository, MembershipRepository
 from evidenceos.domain.ports.library import LibraryRepository
 from evidenceos.domain.ports.quality import QualityReviewRepository
 from evidenceos.domain.ports.repositories import ProjectRepository
+from evidenceos.domain.ports.saved_citations import SavedCitationRepository
 from evidenceos.domain.ports.workspace import LiteratureRepository
 
 
@@ -152,6 +154,27 @@ class FakeAccessAuditRepository:
         return [event for event in reversed(self.events) if event.project_id == project_id][:limit]
 
 
+class FakeSavedCitationRepository:
+    def __init__(self) -> None:
+        self.items: dict[tuple[UUID, str], SavedCitation] = {}
+
+    async def add_if_absent(self, citation: SavedCitation) -> bool:
+        key = (citation.project_id, citation.doi)
+        if key in self.items:
+            return False
+        self.items[key] = citation
+        return True
+
+    async def get(self, project_id: UUID, doi: str) -> SavedCitation | None:
+        return self.items.get((project_id, doi))
+
+    async def list_for_project(self, project_id: UUID, *, limit: int = 25) -> list[SavedCitation]:
+        return [c for c in self.items.values() if c.project_id == project_id][:limit]
+
+    async def delete(self, project_id: UUID, doi: str) -> bool:
+        return self.items.pop((project_id, doi), None) is not None
+
+
 class FakeUnitOfWork:
     def __init__(
         self,
@@ -161,7 +184,11 @@ class FakeUnitOfWork:
         quality: FakeQualityRepository | None = None,
         memberships: FakeMembershipRepository | None = None,
         access_audit: FakeAccessAuditRepository | None = None,
+        saved_citations: FakeSavedCitationRepository | None = None,
     ) -> None:
+        self._saved_citations = (
+            saved_citations if saved_citations is not None else FakeSavedCitationRepository()
+        )
         self._memberships = memberships if memberships is not None else FakeMembershipRepository()
         self._projects = FakeProjectRepository(store, self._memberships.rows)
         self.committed = False
@@ -195,6 +222,10 @@ class FakeUnitOfWork:
     @property
     def access_audit(self) -> AccessAuditRepository:
         return self._access_audit
+
+    @property
+    def saved_citations(self) -> SavedCitationRepository:
+        return self._saved_citations
 
     async def __aenter__(self) -> "FakeUnitOfWork":
         return self
