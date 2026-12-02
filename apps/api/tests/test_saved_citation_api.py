@@ -61,6 +61,9 @@ def test_citation_routes_enforce_project_permissions_and_server_verification() -
         assert saved.status_code == 200
         assert saved.headers["cache-control"] == "no-store"
         assert saved.json()["authors"][0]["family_name"] == "Example"
+        assert saved.json()["journal"] == METADATA.journal
+        assert saved.json()["pages"] == METADATA.pages
+        assert saved.json()["article_number"] == METADATA.article_number
         assert client.post(url, json=payload).json() == saved.json()
         assert client.get(url).json() == [saved.json()]
         assert client.get(url, params={"limit": 101}).status_code == 422

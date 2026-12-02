@@ -339,3 +339,61 @@ async def test_crossref_does_not_export_partial_author_list() -> None:
         )
     assert check.status is CitationStatus.VERIFIED
     assert not check.crossref_authors
+
+
+@pytest.mark.parametrize(
+    ("reported_doi", "kind", "expected_journal"),
+    [
+        ("10.1000/xyz", "journal-article", "Example Journal"),
+        ("10.1000/xyz", "book-chapter", None),
+        (None, "journal-article", None),
+    ],
+)
+@pytest.mark.asyncio
+async def test_crossref_bibliographic_metadata(
+    reported_doi: str | None, kind: str, expected_journal: str | None
+) -> None:
+    message = {
+        "DOI": reported_doi,
+        "title": ["A study"],
+        "type": kind,
+        "container-title": [" Example Journal "],
+        "volume": "12",
+        "issue": "3",
+        "page": "e10–e15",
+        "article-number": "1001",
+        "author": [{"given": "Ada", "family": "Example"}],
+    }
+    transport = httpx.MockTransport(lambda request: httpx.Response(200, json={"message": message}))
+    async with httpx.AsyncClient(transport=transport) as client:
+        result = await CrossrefCitationAdapter(client).lookup("10.1000/xyz")
+    assert result is not None
+    assert result.journal == expected_journal
+    assert result.publication_type == (kind if reported_doi else None)
+    assert result.volume == ("12" if reported_doi else None)
+    assert result.issue == ("3" if reported_doi else None)
+    assert result.pages == ("e10–e15" if reported_doi else None)
+    assert result.article_number == ("1001" if reported_doi else None)
+
+
+@pytest.mark.asyncio
+async def test_crossref_drops_malformed_optional_bibliographic_fields() -> None:
+    message = {
+        "DOI": "10.1000/xyz",
+        "title": ["A study"],
+        "type": "journal-article",
+        "container-title": [42],
+        "volume": 12,
+        "issue": "x" * 81,
+        "page": " ",
+        "article-number": "x\x00y",
+    }
+    transport = httpx.MockTransport(lambda request: httpx.Response(200, json={"message": message}))
+    async with httpx.AsyncClient(transport=transport) as client:
+        result = await CrossrefCitationAdapter(client).lookup("10.1000/xyz")
+    assert result is not None
+    assert result.journal is None
+    assert result.volume is None
+    assert result.issue is None
+    assert result.pages is None
+    assert result.article_number is None

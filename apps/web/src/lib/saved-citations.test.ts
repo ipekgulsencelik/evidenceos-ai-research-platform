@@ -33,3 +33,12 @@ test("filters by DOI, title and structured author name", () => {
   for (const query of ["EXAMPLE", "adolescent", "Ada"]) assert.deepEqual(filterSavedCitations([entry], query), [entry]);
   assert.deepEqual(filterSavedCitations([entry], "no match"), []);
 });
+
+
+test("accepts legacy and enriched snapshots; rejects malformed optional fields", () => {
+  assert.ok(isSavedCitationList([{ ...entry, journal: null, pages: null }], project));
+  assert.ok(isSavedCitationList([{ ...entry, publication_type: "journal-article", journal: "Example Journal", volume: "12", issue: "3", pages: "e10–e15", article_number: "1001" }], project));
+  assert.ok(!isSavedCitationList([{ ...entry, volume: 12 }], project));
+  assert.ok(!isSavedCitationList([{ ...entry, journal: "x".repeat(501) }], project));
+  assert.ok(!isSavedCitationList([{ ...entry, pages: "" }], project));
+});

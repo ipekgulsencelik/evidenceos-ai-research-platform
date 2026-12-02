@@ -13,7 +13,9 @@ def _text(value: object, maximum: int = 500) -> str | None:
     if not isinstance(value, str):
         return None
     cleaned = " ".join(value.split())
-    return cleaned if cleaned and len(cleaned) <= maximum else None
+    if not cleaned or len(cleaned) > maximum or any(ord(c) < 32 for c in cleaned):
+        return None
+    return cleaned
 
 
 def _container_title(value: object) -> str | None:

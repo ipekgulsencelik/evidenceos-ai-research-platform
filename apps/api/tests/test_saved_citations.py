@@ -16,6 +16,12 @@ METADATA = CitationMetadata(
     2025,
     "https://doi.org/10.1234/test",
     (CitationAuthor(given_name="Ada", family_name="Example"),),
+    publication_type="journal-article",
+    journal="Example Journal",
+    volume="12",
+    issue="3",
+    pages="e10–e15",
+    article_number="1001",
 )
 
 
@@ -34,10 +40,14 @@ async def test_server_verification_and_project_scoped_duplicate() -> None:
     service = SaveVerifiedCitation(provider, repo)
     first, second = uuid4(), uuid4()
     saved = await service.execute(first, "https://doi.org/10.1234/TEST", "Example title")
-    provider.metadata = replace(METADATA, publication_year=2026)
+    assert saved.journal == "Example Journal"
+    assert saved.pages == "e10–e15"
+    assert saved.article_number == "1001"
+    provider.metadata = replace(METADATA, publication_year=2026, journal="Changed Journal")
     assert await service.execute(first, saved.doi, saved.title) == saved
     other = await service.execute(second, saved.doi, saved.title)
     assert other.publication_year == 2026
+    assert other.journal == "Changed Journal"
     assert other.project_id == second
     assert len(repo.items) == 2
 
@@ -50,6 +60,9 @@ async def test_server_verification_and_project_scoped_duplicate() -> None:
         replace(METADATA, doi="10.1234/other"),
         replace(METADATA, authors=()),
         replace(METADATA, publication_year=0),
+        replace(METADATA, volume="x" * 81),
+        replace(METADATA, journal=" "),
+        replace(METADATA, pages="a\x00b"),
         replace(METADATA, authors=(CitationAuthor(given_name="Ada"),)),
         replace(METADATA, authors=(CitationAuthor(family_name="X" * 501),)),
         replace(METADATA, authors=(CitationAuthor(family_name="A", literal_name="Group"),)),
