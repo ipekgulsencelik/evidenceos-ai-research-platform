@@ -1,0 +1,7 @@
+# Crossref author enrichment
+
+The existing DOI verification request can return an additive `crossref_authors` array. The server only exposes the source-reported byline if Crossref returns the requested normalized DOI and the supplied expected title matches after case and whitespace normalization. The existing fuzzy title verification status is not sufficient for enrichment. Without an expected title, returned DOI, or usable ordered author list, the array is empty. A conflicting or invalid returned DOI is an upstream error. Malformed or ambiguous authors cause the list to be withheld rather than silently dropping authors. At most 1,000 author entries are accepted; name fields are bounded to 500 characters. Family-only names remain unchanged; corporate author names are literal strings. ORCID values are provider metadata, not authenticated identities.
+
+Fields: `given_name`, `family_name`, `literal_name`, `orcid`, each nullable. The existing search results and citation response fields remain compatible. This does not establish completeness or independent accuracy of the Crossref deposit. No new API endpoint, extra provider request, AI call or persistence. No automatic merging with OpenAlex bylines. Browser APA/Vancouver formatting, preview and live-provider acceptance are separate future work.
+
+Provider documentation: https://www.crossref.org/documentation/retrieve-metadata/rest-api/ and https://www.crossref.org/documentation/schema-library/markup-guide-metadata-segments/contributors/.
