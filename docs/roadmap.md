@@ -47,3 +47,5 @@ The detailed [production readiness checklist](production-readiness.md) and [supp
 ## Documentation policy
 
 Update root README, affected module guides, API/architecture notes and this roadmap when functionality or scope changes. Record CI evidence with exact commit and run ID in [VERIFICATION.md](../VERIFICATION.md). Distinguish implementation from verification, previews from validated features, and planned work from completed work.
+
+Persistent citation library increment: nullable rich Crossref metadata via migration 0007; existing snapshots preserved. Persistent styled export and explicit metadata refresh remain outstanding.
