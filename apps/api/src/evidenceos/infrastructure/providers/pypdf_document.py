@@ -5,7 +5,7 @@ import io
 import re
 
 from pypdf import PdfReader
-from pypdf.errors import PdfReadError
+from pypdf.errors import LimitReachedError, PyPdfError
 
 from evidenceos.domain.entities.document import DocumentPage, ExtractedDocument
 
@@ -61,7 +61,12 @@ class PypdfTextExtractor:
                     raise PdfTooLarge("Extracted PDF text exceeds the safety limit")
                 if text:
                     pages.append(DocumentPage(number, text))
-        except (PdfReadError, ValueError, TypeError, KeyError, OSError) as exc:
+        except LimitReachedError as exc:
+            # pypdf's own internal safety limits (e.g. tokens per content stream).
+            raise PdfTooLarge("PDF content exceeds the parser safety limits") from exc
+        except (PyPdfError, ValueError, TypeError, KeyError, OSError) as exc:
+            # PyPdfError covers every pypdf error, not only PdfReadError, so no
+            # parser exception escapes as an unhandled HTTP 500.
             if isinstance(exc, InvalidPdfDocument):
                 raise
             raise InvalidPdfDocument("PDF is damaged or cannot be parsed") from exc

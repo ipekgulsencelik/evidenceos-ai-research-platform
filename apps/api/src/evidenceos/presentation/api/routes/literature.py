@@ -13,7 +13,6 @@ from evidenceos.infrastructure.providers.groq_literature import GroqLiteratureAn
 from evidenceos.infrastructure.providers.pypdf_document import (
     MAX_PDF_BYTES,
     PdfTooLarge,
-    PypdfTextExtractor,
 )
 from evidenceos.presentation.api.literature_schemas import LiteratureProfileResponse
 from evidenceos.presentation.api.rate_limits import high_cost
@@ -29,8 +28,9 @@ def get_literature_analyst(request: Request) -> LiteratureAnalyst:
     )
 
 
-def get_pdf_extractor() -> DocumentTextExtractor:
-    return PypdfTextExtractor()
+def get_pdf_extractor(request: Request) -> DocumentTextExtractor:
+    extractor: DocumentTextExtractor = request.app.state.pdf_extractor
+    return extractor
 
 
 async def extract_pdf_profile(

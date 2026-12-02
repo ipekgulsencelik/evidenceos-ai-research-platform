@@ -31,6 +31,10 @@ class Settings(BaseSettings):
     groq_api_key: str | None = None
     groq_model: str = "openai/gpt-oss-20b"
     research_timeout_seconds: float = Field(default=8.0, ge=1.0, le=30.0)
+    # Each PDF is parsed in a separate, killable process with these bounds.
+    pdf_parse_timeout_seconds: float = Field(default=20.0, ge=1.0, le=120.0)
+    pdf_parse_max_concurrency: int = Field(default=2, ge=1, le=16)
+    pdf_parse_memory_mb: int = Field(default=1024, ge=256, le=8192)
     rate_limit_enabled: bool = False
     rate_limit_redis_url: str | None = None
     rate_limit_redis_password: str | None = None

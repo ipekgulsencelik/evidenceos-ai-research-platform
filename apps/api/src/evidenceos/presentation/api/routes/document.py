@@ -10,7 +10,6 @@ from evidenceos.domain.ports.document import DocumentTextExtractor
 from evidenceos.infrastructure.providers.pypdf_document import (
     MAX_PDF_BYTES,
     PdfTooLarge,
-    PypdfTextExtractor,
 )
 from evidenceos.presentation.api.document_schemas import DocumentReviewResponse
 from evidenceos.presentation.api.rate_limits import high_cost
@@ -18,8 +17,9 @@ from evidenceos.presentation.api.rate_limits import high_cost
 router = APIRouter(prefix="/documents", tags=["documents"])
 
 
-def get_document_extractor() -> DocumentTextExtractor:
-    return PypdfTextExtractor()
+def get_document_extractor(request: Request) -> DocumentTextExtractor:
+    extractor: DocumentTextExtractor = request.app.state.pdf_extractor
+    return extractor
 
 
 @router.post(
