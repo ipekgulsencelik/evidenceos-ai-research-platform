@@ -74,3 +74,31 @@ class ProjectCitationLibrary:
             if not await uow.saved_citations.delete(project_id, normalized):
                 raise ProjectNotFound("Citation not found in project")
             await uow.commit()
+
+    async def refresh(
+        self,
+        provider: CitationMetadataProvider,
+        expected: SavedCitation,
+        expected_title: str,
+    ) -> SavedCitation:
+        """Internal use case; expose only behind project WRITE and explicit user consent."""
+        async with self._factory() as uow:
+            current = await uow.saved_citations.get(expected.project_id, expected.doi)
+            if current is None:
+                raise ProjectNotFound("Citation not found in project")
+            if current != expected:
+                raise InvalidResearchWorkspace("Citation changed concurrently; reload before refresh")
+        candidate = await verify_snapshot(
+            provider, expected.project_id, expected.doi, expected_title
+        )
+        async with self._factory() as uow:
+            refreshed = await uow.saved_citations.refresh(expected, candidate)
+            await uow.commit()
+            return refreshed
+
+    async def history(self, project_id: UUID, doi: str) -> list[SavedCitation]:
+        normalized = normalize_doi(doi)
+        async with self._factory() as uow:
+            if await uow.saved_citations.get(project_id, normalized) is None:
+                raise ProjectNotFound("Citation not found in project")
+            return await uow.saved_citations.history(project_id, normalized)
