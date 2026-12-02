@@ -37,7 +37,12 @@ class SavedCitation:
         for author in authors:
             if any(
                 len(value) > 500
-                for value in (author.given_name, author.family_name, author.literal_name, author.orcid)
+                for value in (
+                    author.given_name,
+                    author.family_name,
+                    author.literal_name,
+                    author.orcid,
+                )
                 if value is not None
             ):
                 raise InvalidResearchWorkspace("Citation author field exceeds storage constraints")
