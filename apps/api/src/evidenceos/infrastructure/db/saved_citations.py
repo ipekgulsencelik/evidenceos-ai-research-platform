@@ -45,9 +45,7 @@ class PostgresSavedCitationRepository:
         row = await self._session.get(SavedCitationRow, (project_id, doi))
         return self._to_entity(row) if row is not None else None
 
-    async def list_for_project(
-        self, project_id: UUID, *, limit: int = 25
-    ) -> list[SavedCitation]:
+    async def list_for_project(self, project_id: UUID, *, limit: int = 25) -> list[SavedCitation]:
         if not 1 <= limit <= 100:
             raise InvalidResearchWorkspace("Citation list limit must be 1–100")
         rows = await self._session.scalars(

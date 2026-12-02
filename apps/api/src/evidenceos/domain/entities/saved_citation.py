@@ -52,6 +52,10 @@ class SavedCitation:
             elif not author.family_name or not author.family_name.strip():
                 raise InvalidResearchWorkspace("Missing citation author family name")
         return cls(
-            project_id, check.doi, metadata.title, metadata.publication_year,
-            authors, datetime.now(UTC),
+            project_id,
+            check.doi,
+            metadata.title,
+            metadata.publication_year,
+            authors,
+            datetime.now(UTC),
         )

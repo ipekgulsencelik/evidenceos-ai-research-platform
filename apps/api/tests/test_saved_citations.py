@@ -11,7 +11,10 @@ from evidenceos.domain.entities.saved_citation import SavedCitation
 from evidenceos.domain.errors import InvalidResearchWorkspace
 
 METADATA = CitationMetadata(
-    "10.1234/test", "Example title", 2025, "https://doi.org/10.1234/test",
+    "10.1234/test",
+    "Example title",
+    2025,
+    "https://doi.org/10.1234/test",
     (CitationAuthor(given_name="Ada", family_name="Example"),),
 )
 
@@ -38,9 +41,7 @@ class Repository:
     async def get(self, project_id: UUID, doi: str) -> SavedCitation | None:
         return self.items.get((project_id, doi))
 
-    async def list_for_project(
-        self, project_id: UUID, *, limit: int = 25
-    ) -> list[SavedCitation]:
+    async def list_for_project(self, project_id: UUID, *, limit: int = 25) -> list[SavedCitation]:
         return [c for c in self.items.values() if c.project_id == project_id][:limit]
 
     async def delete(self, project_id: UUID, doi: str) -> bool:

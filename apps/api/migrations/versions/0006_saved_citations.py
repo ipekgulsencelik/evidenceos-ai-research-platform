@@ -24,9 +24,7 @@ def upgrade() -> None:
         sa.Column("verified_at", sa.DateTime(timezone=True), nullable=False),
         sa.ForeignKeyConstraint(["project_id"], ["research_projects.id"], ondelete="CASCADE"),
         sa.PrimaryKeyConstraint("project_id", "doi"),
-        sa.CheckConstraint(
-            "publication_year BETWEEN 1 AND 9999", name="ck_saved_citations_year"
-        ),
+        sa.CheckConstraint("publication_year BETWEEN 1 AND 9999", name="ck_saved_citations_year"),
     )
     op.create_index(
         "ix_saved_citations_project_verified",

@@ -153,9 +153,7 @@ class SavedCitationRow(Base):
     __tablename__ = "saved_citations"
     __table_args__ = (
         Index("ix_saved_citations_project_verified", "project_id", "verified_at", "doi"),
-        CheckConstraint(
-            "publication_year BETWEEN 1 AND 9999", name="ck_saved_citations_year"
-        ),
+        CheckConstraint("publication_year BETWEEN 1 AND 9999", name="ck_saved_citations_year"),
     )
 
     project_id: Mapped[UUID] = mapped_column(
