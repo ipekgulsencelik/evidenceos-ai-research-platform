@@ -74,3 +74,5 @@ Select Verify DOI on a search result, verify the prefilled DOI and title, then c
 Add a usable journal draft to the reference collection after DOI verification. Add up to 25 unique DOIs across searches; remove or clear entries and download a reference-list TXT draft. APA uses approximate alphabetical order; Vancouver follows addition order, not manuscript citation order. The collection is in memory only and disappears on reload. Review all notes before citing.
 
 Formatted HTML drafts can be downloaded for single references and collections. APA journal/volume italics and a half-inch hanging indent are generated from semantic text spans, not raw provider HTML. Open the HTML in a browser or compatible word processor and review formatting; native DOCX and Word acceptance are not yet verified.
+
+The Persistent citation library panel saves verified bibliographic identities to a selected academic project. It is distinct from the temporary APA/Vancouver collection. The existing backend roles are authoritative; the browser gateway checks project/DOI response consistency. Browser acceptance and persistent styled export remain pending.

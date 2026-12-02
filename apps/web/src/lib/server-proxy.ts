@@ -1,4 +1,5 @@
 /** Server-only outbound API transport. Browser clients never learn the backend URL. */
+import type { SavedCitation } from "./saved-citations";
 import type { AcademicWork, CitationCheck } from "./academic";
 import type { EvidenceReport } from "./evidence";
 import type { PdfReview } from "./document";
@@ -18,7 +19,7 @@ import { SessionExpired, activeAccessToken } from "./session-tokens";
 import { securityEnabled } from "./security";
 
 type BackendPayload =
-  | AcademicWork[] | CitationCheck | EvidenceReport | PdfReview | LiteratureProfile
+  | SavedCitation | SavedCitation[] | AcademicWork[] | CitationCheck | EvidenceReport | PdfReview | LiteratureProfile
   | ResearchProject | ResearchProject[] | ReviewRevision | ReviewRevision[]
   | SavedLiteratureEntry | SavedLiteratureEntry[]
   | LibraryItem[] | LibraryMetadata | GapComparison | SemanticGapReport | MethodologyReport | QualityChecklist | QualityRevision | QualityRevision[];

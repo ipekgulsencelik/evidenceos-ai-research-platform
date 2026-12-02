@@ -39,6 +39,7 @@ import {
 } from "@/lib/academic";
 import type { AcademicWork, CitationCheck } from "@/lib/academic";
 import { JournalCitationPreviewPanel } from "@/components/journal-citation-preview";
+import { PersistentCitationLibrary } from "@/components/persistent-citation-library";
 import { CitationCollectionPanel } from "@/components/citation-collection-panel";
 import { addCitation, removeCitation, type CitationEntry } from "@/lib/citation-collection";
 
@@ -292,6 +293,7 @@ export function ResearchWorkspace() {
                 {collectionMessage && <p role="status">{collectionMessage}</p>}
                 <p className="hint-line" style={{ lineHeight: 1.65, alignItems: "flex-start" }}><LockKeyhole size={12} style={{ flexShrink: 0, marginTop: 3 }} />Metadata verification does not establish that a publication supports a scientific claim.</p>
               </section>
+              <PersistentCitationLibrary candidate={verifyState === "success" && check?.status === "verified" && check.crossref_authors?.length && check.metadata ? { doi: check.doi, title: check.metadata.title } : null} />
               <CitationCollectionPanel entries={collection} onRemove={id => { setCollection(prev => removeCitation(prev, id)); setCollectionMessage(""); }} onClear={() => { setCollection([]); setCollectionMessage(""); }} />
               <div className="info-panel"><div className="info-heading"><Sparkles size={16} /> An evidence-first workflow</div><p>Every paper links to its source. DOI matches are checked with Crossref; deeper claim verification and legal research are planned for future releases.</p></div>
               <div style={{ display: "flex", gap: 7, alignItems: "center", color: "#92a3aa", fontSize: 11, padding: "23px 6px" }}><ArrowDownRight size={14} /> Built for transparent academic discovery</div>
