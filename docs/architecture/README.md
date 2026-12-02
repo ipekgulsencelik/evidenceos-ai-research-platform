@@ -28,3 +28,5 @@ See the [five-phase master roadmap](../roadmap.md) and [bibliography export desi
 The bibliography export orchestration normalizes and deduplicates records once, then selects a typed format strategy from a registry. RIS and BibTeX serializers are independent functions; the React component does not implement serialization. Author identity metadata remains distinct from verified author name components.
 
 Crossref author enrichment reuses the citation metadata provider port. The adapter validates the returned DOI and parses ordered names; the application use case gates their exposure on strict title consistency. The API serializes the result separately from the existing fuzzy DOI verification status.
+
+The journal citation draft module is a pure TypeScript formatter with its own typed style registry. It gates formatting on consistent DOI/title and structured authors, independent of RIS/BibTeX. The browser panel consumes the explicitly selected work and last verification response; no new provider or persistence adapter is introduced.
