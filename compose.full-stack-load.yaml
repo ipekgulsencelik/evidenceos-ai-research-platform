@@ -1,0 +1,86 @@
+# Disposable synthetic CI stack; no host ports, .env files or persistent data.
+x-api-env: &api-env
+  EVIDENCEOS_APP_ENV: test
+  EVIDENCEOS_SECURITY_MODE: service_token
+  EVIDENCEOS_API_SERVICE_TOKEN: synthetic-stack-token-not-a-real-secret
+  EVIDENCEOS_DATABASE_URL: postgresql+asyncpg://fixture:fixture@db:5432/fixture
+  EVIDENCEOS_RATE_LIMIT_ENABLED: "true"
+  EVIDENCEOS_RATE_LIMIT_REDIS_URL: redis://redis:6379
+  EVIDENCEOS_RATE_LIMIT_REDIS_PASSWORD: synthetic-stack-redis-password-not-a-secret
+  EVIDENCEOS_RATE_LIMIT_REQUESTS_PER_MINUTE: "40"
+  EVIDENCEOS_RATE_LIMIT_EXPENSIVE_PER_MINUTE: "12"
+services:
+  db:
+    image: postgres:16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
+    environment:
+      POSTGRES_DB: fixture
+      POSTGRES_USER: fixture
+      POSTGRES_PASSWORD: fixture
+    tmpfs:
+      - /var/lib/postgresql/data:size=256m
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "fixture", "-d", "fixture"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  redis:
+    image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--requirepass", "synthetic-stack-redis-password-not-a-secret"]
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=synthetic-stack-redis-password-not-a-secret redis-cli ping | grep -q PONG"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  migrate:
+    image: evidenceos-api:ci
+    pull_policy: never
+    environment: *api-env
+    command: ["/app/.venv/bin/alembic", "upgrade", "head"]
+    depends_on:
+      db:
+        condition: service_healthy
+  api:
+    image: evidenceos-api:ci
+    pull_policy: never
+    environment: *api-env
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health/ready', timeout=2)"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  web:
+    image: evidenceos-web:ci
+    pull_policy: never
+    environment:
+      BACKEND_API_URL: http://api:8000
+      EVIDENCEOS_APP_ENV: test
+      EVIDENCEOS_SECURITY_MODE: service_token
+      EVIDENCEOS_API_SERVICE_TOKEN: synthetic-stack-token-not-a-real-secret
+      EVIDENCEOS_WEB_USERNAME: fixture
+      EVIDENCEOS_WEB_PASSWORD: synthetic-stack-web-password-not-a-secret
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/auth/health').then(r => process.exit(r.status === 401 ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  load:
+    image: evidenceos-api:ci
+    pull_policy: never
+    profiles: ["benchmark"]
+    read_only: true
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    volumes:
+      - ./apps/api/benchmarks/full_stack_storage_load.py:/profile.py:ro
+    entrypoint: ["/app/.venv/bin/python", "/profile.py"]
+networks:
+  default:
+    internal: true
