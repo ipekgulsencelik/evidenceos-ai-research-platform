@@ -203,3 +203,5 @@ The Next.js backend gateway enforces bounded JSON consumption (16 MiB and 65,536
 The default API container uses privacy-minimized runtime diagnostics with fixed component/severity fields and no raw messages or tracebacks. See [API observability](docs/api-observability-foundation.md) for scope and limitations.
 
 The FastAPI finite-response egress guard enforces a 16 MiB byte limit before forwarding response headers. See [API response hardening](docs/api-response-hardening.md) for allocation, streaming and mutation limitations.
+
+OpenAlex and Crossref use independent process-local circuit breakers (3 consecutive failures, 30-second cooldown, one half-open probe). See [academic provider resilience](docs/academic-provider-circuit-breakers.md) for behavior and boundaries.
