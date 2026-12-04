@@ -126,6 +126,7 @@ def test_high_cost_routes_are_declared_explicitly() -> None:
         ("/api/v1/evidence/assess", True),
         (f"/api/v1/projects/{uuid4()}/semantic-gaps", True),
         (f"/api/v1/projects/{uuid4()}/citations", True),
+        (f"/api/v1/projects/{uuid4()}/citations/refresh", True),
         # Same "-gaps" shape, no AI call: general quota only.
         (f"/api/v1/projects/{uuid4()}/research-gaps", False),
         ("/api/v1/academic/citations/verify", False),
