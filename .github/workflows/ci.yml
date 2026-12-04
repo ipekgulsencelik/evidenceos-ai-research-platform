@@ -244,6 +244,15 @@ jobs:
           fi
       - name: Build API image
         run: docker build -t evidenceos-api:ci apps/api
+      - name: Profile built API image within isolated resource limits
+        run: |
+          trap 'docker rm -f evidenceos-api-profile >/dev/null 2>&1 || true' EXIT
+          timeout 90s docker run --rm --name evidenceos-api-profile \
+            --network none --read-only --cap-drop ALL --security-opt no-new-privileges \
+            --memory 256m --memory-swap 256m --cpu-period 100000 --cpu-quota 100000 \
+            --pids-limit 64 --tmpfs /tmp:rw,noexec,nosuid,size=16m \
+            --mount "type=bind,src=${GITHUB_WORKSPACE}/apps/api/benchmarks/container_resource_profile.py,dst=/profile.py,readonly" \
+            --entrypoint /app/.venv/bin/python evidenceos-api:ci /profile.py
       - name: Verify synthetic encrypted backup and separate PostgreSQL restore
         run: |
           bash -n scripts/drill_disposable_postgres_backup.sh
