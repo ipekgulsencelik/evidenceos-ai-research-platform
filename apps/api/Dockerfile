@@ -13,9 +13,10 @@ COPY pyproject.toml uv.lock README.md ./
 COPY src ./src
 COPY migrations ./migrations
 COPY alembic.ini ./alembic.ini
+COPY logging.json ./logging.json
 RUN uv sync --locked --no-dev --no-editable && \
     useradd --uid 10001 --create-home appuser && \
     chown -R appuser:appuser /app
 USER appuser
 EXPOSE 8000
-CMD ["/app/.venv/bin/uvicorn", "evidenceos.presentation.api.app:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1", "--no-access-log"]
+CMD ["/app/.venv/bin/uvicorn", "evidenceos.presentation.api.app:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1", "--no-access-log", "--log-config", "/app/logging.json"]
