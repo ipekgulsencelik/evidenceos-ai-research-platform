@@ -5,7 +5,7 @@ from uuid import UUID
 import pytest
 from fastapi.testclient import TestClient
 from starlette.responses import Response
-from starlette.types import Message, Receive, Scope, Send
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from evidenceos.infrastructure.config import Settings
 from evidenceos.presentation.api.app import create_app
@@ -35,9 +35,7 @@ async def exercise(messages: list[Message], *, limit: int = 8) -> list[Message]:
     async def send(message: Message) -> None:
         emitted.append(message)
 
-    await ResponseBodyGuard(app, max_bytes=limit)(
-        {"type": "http", "method": "GET"}, receive, send
-    )
+    await ResponseBodyGuard(app, max_bytes=limit)({"type": "http", "method": "GET"}, receive, send)
     return emitted
 
 
@@ -84,12 +82,8 @@ def test_fastapi_response_budget_retains_request_id_and_empty_success(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     # Inject a small ceiling without constructing a large response in the test.
-    def small_guard(app: object) -> ResponseBodyGuard:
-        from typing import cast
-
-        from starlette.types import ASGIApp
-
-        return ResponseBodyGuard(cast(ASGIApp, app), max_bytes=128)
+    def small_guard(app: ASGIApp) -> ResponseBodyGuard:
+        return ResponseBodyGuard(app, max_bytes=128)
 
     monkeypatch.setattr("evidenceos.presentation.api.app.ResponseBodyGuard", small_guard)
     app = create_app(Settings(app_env="test", database_url=DB))
