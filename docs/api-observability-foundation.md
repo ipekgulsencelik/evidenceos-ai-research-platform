@@ -26,15 +26,52 @@ the traceback in this **structured event**.
 database URLs, client IPs, query strings, PDF contents, prompts,
 researcher notes, request bodies, response bodies or exception messages.
 A caller-supplied `X-Request-ID` is ignored; the API generates a UUID.
-The Docker API command disables Uvicorn's legacy access logs because
-those can emit arbitrary request paths and query strings.
+The Docker API log configuration discards Uvicorn's legacy access logs because
+those can emit arbitrary request paths and query strings. An explicit NullHandler
+prevents Python's lastResort fallback from printing critical records. Do not add
+Uvicorn's --no-access-log flag to this configuration: it clears the handlers
+after dictConfig. The configured access logger discards records instead.
+
+## Runtime diagnostic privacy
+
+The default API Docker command now loads `apps/api/logging.json` before
+starting Uvicorn. Runtime diagnostic messages use a separate fixed-field
+JSON formatter:
+
+```json
+{"event":"runtime.diagnostic","component":"database","level":"warning"}
+```
+
+The formatter never interpolates message arguments or serializes exception
+text, stacks, raw logger names or arbitrary extra fields. It classifies a
+fixed component vocabulary (ASGI server, HTTP client, database, Redis,
+application, other) and preserves severity. The known readiness failure
+event is explicitly allowlisted. HTTP client INFO/DEBUG and legacy access
+logs are suppressed by default; warnings and errors retain only the safe
+schema. The existing dedicated `evidenceos.http` completion logger remains
+separate, preserving correlation IDs and route-group metrics.
+
+For local development from `apps/api`, use the same policy with:
+
+```powershell
+uv run uvicorn evidenceos.presentation.api.app:app --log-config logging.json
+```
+
+This deliberately trades diagnostic detail for privacy. It is not a global
+redaction guarantee: custom handlers, direct stdout/stderr writes, different
+launch commands, separate migration/worker processes, Next.js, ingress,
+external collectors and IdP logs require independent review. Do not enable
+raw provider diagnostics in environments containing real research data.
+The tests exercise the formatter with secret-bearing log arguments,
+exception chains, stack text and extra fields, and load the deployment
+configuration in an isolated subprocess.
 
 ## Boundaries
 
 - The new structured event has fixed fields; this does not sanitize all
-  existing application or third-party diagnostics. A future review must
-  inspect exception handlers, dependency logs, reverse proxies and the
-  identity provider for separate sensitive-data disclosures.
+  existing application or third-party diagnostics. The default API runtime configuration now minimizes common dependency
+  diagnostics. A future review must inspect other processes, custom log
+  handlers, reverse proxies and the identity provider for separate disclosures.
 - The readiness check now logs `health.database_unavailable` rather than
   a raw driver traceback. An error response remains `503` with a
   generic detail.
