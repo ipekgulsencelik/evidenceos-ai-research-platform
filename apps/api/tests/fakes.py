@@ -13,7 +13,7 @@ from evidenceos.domain.entities.project import ResearchProject
 from evidenceos.domain.entities.quality import QualityDimension, QualityReviewRevision
 from evidenceos.domain.entities.saved_citation import SavedCitation
 from evidenceos.domain.entities.workspace import LiteratureEntry, ReviewRevision
-from evidenceos.domain.errors import InvalidResearchWorkspace, ProjectNotFound
+from evidenceos.domain.errors import CitationRevisionConflict, ProjectNotFound
 from evidenceos.domain.ports.access import AccessAuditRepository, MembershipRepository
 from evidenceos.domain.ports.library import LibraryRepository
 from evidenceos.domain.ports.quality import QualityReviewRepository
@@ -183,7 +183,7 @@ class FakeSavedCitationRepository:
         if current is None:
             raise ProjectNotFound("Citation not found in project")
         if current != expected:
-            raise InvalidResearchWorkspace("Citation changed concurrently; reload before refresh")
+            raise CitationRevisionConflict("Citation changed concurrently; reload before refresh")
         updated = current.refreshed(candidate)
         if updated != current:
             self.revisions.setdefault(key, []).append(current)
