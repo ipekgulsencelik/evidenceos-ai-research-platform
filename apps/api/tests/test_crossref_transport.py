@@ -80,9 +80,7 @@ async def test_total_deadline_closes_slow_stream() -> None:
     transport = httpx.MockTransport(lambda request: httpx.Response(200, stream=stream))
     async with httpx.AsyncClient(transport=transport) as client:
         with pytest.raises(AcademicProviderError):
-            await CrossrefCitationAdapter(client, deadline_seconds=0.01).lookup(
-                "10.1000/example"
-            )
+            await CrossrefCitationAdapter(client, deadline_seconds=0.01).lookup("10.1000/example")
     assert stream.closed
     assert stream.reads == 0
 
