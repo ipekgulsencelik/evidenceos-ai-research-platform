@@ -30,10 +30,11 @@ test("oversized streams are cancelled even when length is absent or understated"
 });
 
 test("invalid length and unexpected content encoding are rejected before reading", async () => {
-  for (const headers of [
+  const invalidHeaders: HeadersInit[] = [
     { "Content-Length": "11" }, { "Content-Length": "1, 2" }, { "Content-Length": "-1" },
     { "Content-Encoding": "gzip" }, { "Content-Encoding": "br" },
-  ]) {
+  ];
+  for (const headers of invalidHeaders) {
     let cancelled = false;
     const stream = new ReadableStream<Uint8Array>({ cancel() { cancelled = true; } });
     await assert.rejects(readBoundedBackendJson(new Response(stream, { headers }), 10), /framing/);
