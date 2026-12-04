@@ -1,0 +1,9 @@
+# Only for the disposable local OIDC staging project.
+services:
+  api:
+    environment:
+      EVIDENCEOS_RATE_LIMIT_ENABLED: "true"
+      EVIDENCEOS_RATE_LIMIT_REDIS_URL: redis://redis:6379
+      EVIDENCEOS_RATE_LIMIT_REDIS_PASSWORD: ${STAGING_REDIS_PASSWORD:?Generate .env.oidc-staging first}
+      EVIDENCEOS_RATE_LIMIT_REQUESTS_PER_MINUTE: "24"
+      EVIDENCEOS_RATE_LIMIT_EXPENSIVE_PER_MINUTE: "1"
