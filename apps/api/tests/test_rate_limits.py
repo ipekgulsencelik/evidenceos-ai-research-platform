@@ -104,6 +104,7 @@ EXPECTED_HIGH_COST = {
     ("POST", "/projects/{project_id}/literature/analyze-pdf"),
     ("POST", "/projects/{project_id}/semantic-gaps"),
     ("POST", "/projects/{project_id}/citations"),
+    ("POST", "/projects/{project_id}/citations/refresh"),
     ("POST", "/projects/{project_id}/literature/{entry_id}/methodology-review"),
 }
 
