@@ -79,3 +79,5 @@ Academic provider concurrency hardening increment: independent fail-fast bulkhea
 Synthetic load measurement increment: finite OpenAlex ASGI scenarios at concurrency 2 and 12, machine-readable CI measurements, structural admission checks and no timing-dependent SLO gate. Deployment-level stress, memory and sustained-load testing remain open.
 
 Repeated resilience increment: deterministic saturation and recovery across 20 cycles in CI, optional bounded 200-cycle run, and Python allocation checkpoints. Extended soak evidence and representative network/container load remain required.
+
+Real HTTP benchmark increment: bounded Uvicorn loopback traffic in the built API image, authenticated normal load, deterministic burst rejection and independent Crossref access. Actual deployment-level network, storage and identity workloads remain open.
