@@ -17,6 +17,7 @@ from evidenceos.application.use_cases.document import InvalidDocumentClaim
 from evidenceos.application.use_cases.evidence import InvalidEvidenceInput
 from evidenceos.domain.errors import (
     AcademicConfigurationError,
+    AcademicProviderCircuitOpen,
     AcademicProviderError,
     CitationRevisionConflict,
     InvalidDoi,
@@ -29,6 +30,7 @@ from evidenceos.domain.errors import (
 )
 from evidenceos.infrastructure.config import Settings, get_settings
 from evidenceos.infrastructure.oidc import OidcAccessTokenVerifier
+from evidenceos.infrastructure.providers.circuit_breaker import CircuitBreaker
 from evidenceos.infrastructure.providers.groq_evidence import (
     EvidenceProviderFailure,
     EvidenceProviderUnavailable,
@@ -116,6 +118,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         redoc_url=None,
     )
     app.state.settings = config
+    # One independent circuit per provider, shared by requests in this app.
+    app.state.openalex_breaker = CircuitBreaker()
+    app.state.crossref_breaker = CircuitBreaker()
     # One shared extractor, so the concurrency cap applies across all requests.
     app.state.pdf_extractor = IsolatedPdfExtractor(
         timeout_seconds=config.pdf_parse_timeout_seconds,
@@ -185,6 +190,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         request: Request, exc: AcademicConfigurationError
     ) -> JSONResponse:
         return JSONResponse(status_code=503, content={"detail": str(exc)})
+
+    @app.exception_handler(AcademicProviderCircuitOpen)
+    async def handle_open_circuit(
+        request: Request, exc: AcademicProviderCircuitOpen
+    ) -> JSONResponse:
+        return JSONResponse(
+            status_code=503,
+            content={"detail": str(exc)},
+            headers={"Retry-After": str(exc.retry_after_seconds), "Cache-Control": "no-store"},
+        )
 
     @app.exception_handler(AcademicProviderError)
     async def handle_academic_upstream(
