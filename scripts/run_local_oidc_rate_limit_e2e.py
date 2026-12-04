@@ -28,12 +28,14 @@ def main() -> int:
     env.update(credentials)
     env["EVIDENCEOS_E2E_ALLOW_LOCAL_HTTP"] = "1"
 
-    print("Running isolated Keycloak/Redis rate-limit acceptance with a fresh browser.")
+    concurrent = env.get("EVIDENCEOS_E2E_CONCURRENT_LOAD") == "1"
+    config = "playwright.oidc-load.config.mjs" if concurrent else CONFIG
+    print("Running isolated Keycloak/Redis acceptance with fresh browser sessions.")
     print("Only HTTP status codes and retry timing will be printed.")
     executable = "npx.cmd" if os.name == "nt" else "npx"
     try:
         result = subprocess.run(
-            [executable, "--no-install", "playwright", "test", "--config", CONFIG],
+            [executable, "--no-install", "playwright", "test", "--config", config],
             cwd=ROOT / "apps" / "web",
             env=env,
             check=False,

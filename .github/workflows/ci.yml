@@ -138,6 +138,8 @@ jobs:
           node --check playwright.staging.config.mjs
           node --check e2e/oidc-rate-limit.spec.mjs
           node --check playwright.rate-limit.config.mjs
+          node --check e2e/oidc-concurrent-load.spec.mjs
+          node --check playwright.oidc-load.config.mjs
       - name: Redis session integration
         run: npm run test:redis
         env:
@@ -173,6 +175,7 @@ jobs:
           python -m unittest discover -s scripts -p 'test_oidc_staging.py' -v
           docker compose -f compose.oidc-staging.yaml config --quiet
           docker compose -f compose.oidc-staging.yaml -f compose.oidc-rate-limit-test.yaml config --quiet
+          docker compose -f compose.oidc-staging.yaml -f compose.oidc-concurrent-load.yaml config --quiet
           python -m py_compile scripts/run_local_oidc_rate_limit_e2e.py
       - name: Validate isolated HTTPS ingress reference (no public listener)
         run: |
