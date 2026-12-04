@@ -53,9 +53,7 @@ async def test_streamed_search_preserves_metadata_and_query(
         return httpx.Response(200, stream=stream)
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
-        results = await OpenAlexSearchAdapter(client, "fixture-key").search(
-            "adolescent health", 2
-        )
+        results = await OpenAlexSearchAdapter(client, "fixture-key").search("adolescent health", 2)
     assert len(results) == 1
     assert results[0].title == "Example study"
     assert results[0].source_url == "https://openalex.org/W123"
