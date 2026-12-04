@@ -3,7 +3,7 @@
 from datetime import datetime
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator
 
 from evidenceos.domain.entities.saved_citation import SavedCitation
 from evidenceos.presentation.api.academic_schemas import CitationAuthorResponse
@@ -16,6 +16,18 @@ class SaveCitationRequest(BaseModel):
     expected_title: str = Field(min_length=1, max_length=500)
 
 
+class RefreshCitationRequest(SaveCitationRequest):
+    expected_revision: int = Field(ge=1, le=20, strict=True)
+    expected_verified_at: AwareDatetime
+
+    @field_validator("expected_verified_at", mode="before")
+    @classmethod
+    def require_timestamp_string(cls, value: object) -> object:
+        if not isinstance(value, str) or len(value) > 40:
+            raise ValueError("Expected a timezone-aware timestamp string")
+        return value
+
+
 class SavedCitationResponse(BaseModel):
     project_id: UUID
     doi: str
@@ -23,6 +35,7 @@ class SavedCitationResponse(BaseModel):
     publication_year: int | None
     authors: list[CitationAuthorResponse]
     verified_at: datetime
+    revision: int = Field(ge=1, le=20)
     publication_type: str | None = None
     journal: str | None = None
     volume: str | None = None
