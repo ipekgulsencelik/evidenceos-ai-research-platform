@@ -1,4 +1,5 @@
 /** Pure artifact contracts; no DOM, provider requests or filesystem access. */
+import { assertSingleDraftRenderBudget } from "./export-budget";
 import { renderCitationCollection, type CitationEntry } from "./citation-collection";
 import type { BibliographyFormat } from "./bibliography";
 import type { JournalCitationPreview, JournalCitationStyle } from "./journal-citation";
@@ -23,6 +24,7 @@ export function bibliographyArtifact(output: string, format: BibliographyFormat)
 export function journalDraftArtifact(preview: JournalCitationPreview, style: JournalCitationStyle): TextDownloadArtifact {
   if (!preview.ok) throw new Error("A usable citation draft is required.");
   if (style !== "apa7" && style !== "vancouver") throw new Error("Unsupported citation style.");
+  assertSingleDraftRenderBudget(preview.spans, preview.warnings, preview.text);
   // Keep the citation itself copyable. Review warnings travel with the file.
   const text = "REFERENCE DRAFT — MANUAL REVIEW REQUIRED\n\n" + preview.text +
     "\n\nReview notes:\n" + preview.warnings.map(warning => "- " + warning).join("\n") + "\n";
