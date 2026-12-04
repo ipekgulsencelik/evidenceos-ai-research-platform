@@ -73,3 +73,5 @@ Runtime logging hardening increment: fixed-schema diagnostic formatter, explicit
 Direct API response hardening increment: finite ASGI response buffering, byte/frame budgets, atomic rejection and request correlation. Serialization allocations, concurrency and measured capacity remain separate gates.
 
 Provider fault-tolerance increment: independent process-local academic circuit breakers, typed temporary 503 with Retry-After, generation-safe recovery and deterministic acceptance tests. Distributed state, bulkheads, live outage drills and load metrics remain open.
+
+Academic provider concurrency hardening increment: independent fail-fast bulkheads, cancellation-safe release, explicit overload 503 and deterministic concurrent ASGI acceptance tests. Production capacity and distributed admission remain unverified.

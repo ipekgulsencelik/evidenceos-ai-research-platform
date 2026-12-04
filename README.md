@@ -205,3 +205,5 @@ The default API container uses privacy-minimized runtime diagnostics with fixed 
 The FastAPI finite-response egress guard enforces a 16 MiB byte limit before forwarding response headers. See [API response hardening](docs/api-response-hardening.md) for allocation, streaming and mutation limitations.
 
 OpenAlex and Crossref use independent process-local circuit breakers (3 consecutive failures, 30-second cooldown, one half-open probe). See [academic provider resilience](docs/academic-provider-circuit-breakers.md) for behavior and boundaries.
+
+OpenAlex and Crossref additionally use independent fail-fast bulkheads (four in-flight calls per provider per API process). See [academic provider bulkheads](docs/academic-provider-bulkheads.md) for admission semantics and scope.

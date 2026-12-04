@@ -48,3 +48,10 @@ class AcademicProviderCircuitOpen(AcademicProviderError):
     def __init__(self, retry_after_seconds: int) -> None:
         super().__init__("Academic provider temporarily unavailable; retry later.")
         self.retry_after_seconds = retry_after_seconds
+
+
+class AcademicProviderBusy(RuntimeError):
+    """Local provider admission capacity is exhausted, not an upstream failure."""
+
+    def __init__(self) -> None:
+        super().__init__("Academic provider capacity temporarily exhausted; retry later.")
