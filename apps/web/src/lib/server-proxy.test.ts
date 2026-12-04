@@ -5,6 +5,7 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 
 import { BACKEND_TIMEOUT_MS, callBackend, gatewayResponseHeaders } from "./server-proxy.ts";
+import { BACKEND_JSON_LIMIT } from "./bounded-backend-json";
 
 const original = globalThis.fetch;
 const previousURL = process.env.BACKEND_API_URL;
@@ -125,4 +126,26 @@ test("long AI timeouts are declared by exactly the expected route handlers", asy
   }
   assert.ok(backendCallers > 15, "route discovery found the API handlers");
   assert.deepEqual(declared.sort(), EXPECTED_AI_ANALYSIS_ROUTES);
+});
+
+
+test("gateway requests identity encoding and maps excessive responses to generic 502", async () => {
+  let cancelled = false;
+  globalThis.fetch = async (_input, init) => {
+    assert.equal(new Headers(init?.headers).get("accept-encoding"), "identity");
+    return new Response(new ReadableStream<Uint8Array>({
+      cancel() { cancelled = true; },
+    }), { headers: { "Content-Length": String(BACKEND_JSON_LIMIT + 1) } });
+  };
+  const result = await callBackend("/api/v1/projects");
+  assert.equal(result.status, 502);
+  assert.deepEqual(result.body, { detail: "Unexpected response from research service." });
+  assert.ok(cancelled);
+  assert.equal(gatewayResponseHeaders(result)["Cache-Control"], "no-store");
+});
+
+test("204 delete response remains bodyless and successful", async () => {
+  globalThis.fetch = async () => new Response(null, { status: 204 });
+  const result = await callBackend("/api/v1/projects/example/citations", { method: "DELETE" });
+  assert.equal(result.status, 204);
 });

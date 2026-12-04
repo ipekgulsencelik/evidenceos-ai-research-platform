@@ -10,6 +10,7 @@ import type { SemanticGapReport } from "./semantic";
 import type { MethodologyReport } from "./methodology";
 import type { QualityChecklist, QualityRevision } from "./quality";
 import { cookies } from "next/headers";
+import { readBoundedBackendJson } from "./bounded-backend-json";
 
 import { browserOidcSettings } from "./oidc-client";
 import { SESSION_COOKIE, readSession } from "./oidc-session";
@@ -118,6 +119,7 @@ export async function callBackend(
       ...init,
       headers: {
         Accept: "application/json", ...(init?.headers || {}),
+        "Accept-Encoding": "identity",
         ...(protectedMode ? { Authorization: `Bearer ${token}` } : {}),
       },
       cache: "no-store",
@@ -129,7 +131,7 @@ export async function callBackend(
     if (upstream.status === 204) {
       return { status: 204, body: { detail: "" } };
     }
-    const payload: unknown = await upstream.json().catch(() => null);
+    const payload: unknown = await readBoundedBackendJson(upstream).catch(() => null);
     if (!payload || typeof payload !== "object") {
       return { status: 502, body: { detail: "Unexpected response from research service." } };
     }
