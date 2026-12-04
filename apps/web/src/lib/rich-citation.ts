@@ -1,4 +1,5 @@
 /** Static, escaped HTML references; no scripts, links, external assets or raw provider markup. */
+import { assertDraftRenderBudget, assertSingleDraftRenderBudget } from "./export-budget";
 import { boundedTextArtifact, type TextDownloadArtifact } from "./citation-download";
 import { orderCitations, COLLECTION_LIMIT, type CitationEntry } from "./citation-collection";
 import type { CitationSpan, JournalCitationPreview, JournalCitationStyle } from "./journal-citation";
@@ -38,6 +39,7 @@ function documentFor(entries: readonly RichReference[], style: JournalCitationSt
 }
 export function richJournalArtifact(preview: JournalCitationPreview, style: JournalCitationStyle): TextDownloadArtifact {
   if (!preview.ok) throw new Error("A usable citation draft is required.");
+  assertSingleDraftRenderBudget(preview.spans, preview.warnings, preview.text);
   return boundedTextArtifact("evidenceos-" + style + "-citation-draft.html",
     documentFor([preview], style, false), "text/html;charset=utf-8");
 }
@@ -45,6 +47,7 @@ export function richCollectionArtifact(entries: readonly CitationEntry[], style:
   if (!entries.length || entries.length > COLLECTION_LIMIT || new Set(entries.map(e => e.doi)).size !== entries.length) {
     throw new Error("A collection of 1–25 unique references is required.");
   }
+  assertDraftRenderBudget(entries, style);
   const ordered = orderCitations(entries, style);
   return boundedTextArtifact("evidenceos-" + style + "-reference-list-draft.html",
     documentFor(ordered.map(entry => ({ spans: entry.spans[style], warnings: entry.warnings[style] })), style, true),
