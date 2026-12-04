@@ -195,3 +195,5 @@ Citation metadata revision API: protected refresh and history endpoints, explici
 The persistent citation library includes a web metadata revision panel, explicit refresh and archived field comparisons via the authenticated same-origin gateway. Revision conflicts require reload; current snapshots remain the source of exports. Live-provider and Word/importer acceptance are separate gates.
 
 Optional live citation acceptance is available in the guarded OIDC disposable-staging workflow (separate public DOI/title configuration and explicit opt-in). See [OIDC staging acceptance](docs/oidc-real-provider-e2e.md); ordinary CI is not a live provider result.
+
+Academic providers use bounded streaming JSON transport with a configurable network deadline: Crossref 2 MiB, OpenAlex 4 MiB. See [OpenAlex response hardening](docs/openalex-response-hardening.md) and [Crossref response hardening](docs/crossref-response-hardening.md). Live-provider compatibility remains a separate acceptance gate.
