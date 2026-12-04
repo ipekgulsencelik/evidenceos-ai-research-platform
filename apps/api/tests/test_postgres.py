@@ -548,3 +548,64 @@ async def test_postgres_concurrent_citation_refresh_keeps_exactly_one_revision()
         assert await service.history(project.id, first.doi) == [first]
     finally:
         await engine.dispose()
+
+
+@pytest.mark.integration
+@pytest.mark.asyncio
+async def test_postgres_refresh_rechecks_revoked_editor_and_audits_denial() -> None:
+    from dataclasses import replace
+
+    from evidenceos.application.use_cases.saved_citations import ProjectCitationLibrary
+    from evidenceos.domain.entities.academic import CitationMetadata
+    from evidenceos.domain.errors import ProjectNotFound
+    from tests.test_saved_citations import METADATA, Provider
+
+    dsn = os.getenv("EVIDENCEOS_TEST_DATABASE_URL")
+    if not dsn:
+        pytest.skip("requires an explicit disposable PostgreSQL test database")
+    engine = create_async_engine(dsn)
+    try:
+        sessions = async_sessionmaker(engine, expire_on_commit=False)
+
+        def factory() -> SqlAlchemyUnitOfWork:
+            return SqlAlchemyUnitOfWork(sessions)
+
+        owner = Principal(stable_subject_key("https://issuer.example", "owner"), "oidc_user")
+        editor = Principal(stable_subject_key("https://issuer.example", "editor"), "oidc_user")
+        project = await CreateProject(factory).execute(
+            CreateProjectCommand("Authorized refresh", ResearchDomain.ACADEMIC), actor=owner
+        )
+        admin = ManageProjectMemberships(factory)
+        await admin.assign(owner, project.id, editor.key, ProjectRole.EDITOR)
+        service = ProjectCitationLibrary(factory)
+        first = await service.save(Provider(), project.id, METADATA.doi, METADATA.title)
+
+        class RevokingProvider(Provider):
+            async def lookup(self, doi: str) -> CitationMetadata | None:
+                await admin.revoke(owner, project.id, editor.key)
+                return await super().lookup(doi)
+
+        with pytest.raises(ProjectNotFound):
+            await service.refresh_revision(
+                RevokingProvider(replace(METADATA, volume="13")),
+                project.id,
+                first.doi,
+                first.title,
+                first.revision,
+                first.verified_at,
+                editor,
+                "revocation-test",
+            )
+        assert await service.list(project.id) == [first]
+        assert not await service.history(project.id, first.doi)
+        async with factory() as uow:
+            events = await uow.access_audit.latest(project.id)
+            assert any(
+                event.action == "citation.refresh"
+                and event.outcome == "denied"
+                and event.actor_key == editor.key
+                and event.request_id == "revocation-test"
+                for event in events
+            )
+    finally:
+        await engine.dispose()
