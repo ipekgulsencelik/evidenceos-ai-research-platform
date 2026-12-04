@@ -43,6 +43,8 @@ EXPECTED: dict[tuple[str, str], ProjectAction] = {
     ("GET", P + "/citations"): ProjectAction.READ,
     ("POST", P + "/citations"): ProjectAction.WRITE,
     ("DELETE", P + "/citations"): ProjectAction.WRITE,
+    ("POST", P + "/citations/refresh"): ProjectAction.WRITE,
+    ("GET", P + "/citations/history"): ProjectAction.READ,
     ("PUT", P + "/library/{entry_id}"): ProjectAction.WRITE,
     ("POST", P + "/research-gaps"): ProjectAction.WRITE,
     ("POST", P + "/semantic-gaps"): ProjectAction.WRITE,

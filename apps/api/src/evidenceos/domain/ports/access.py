@@ -11,7 +11,9 @@ from evidenceos.domain.entities.access import (
 
 
 class MembershipRepository(Protocol):
-    async def role_for(self, project_id: UUID, principal_key: str) -> ProjectRole | None: ...
+    async def role_for(
+        self, project_id: UUID, principal_key: str, *, for_update: bool = False
+    ) -> ProjectRole | None: ...
 
     async def upsert(self, membership: ProjectMembership) -> None: ...
 

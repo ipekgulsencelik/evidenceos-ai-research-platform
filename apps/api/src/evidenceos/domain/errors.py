@@ -36,3 +36,7 @@ class InvalidResearchWorkspace(DomainError):
 
 class InvalidMembershipChange(DomainError):
     """A membership mutation violates owner protection or transfer policy."""
+
+
+class CitationRevisionConflict(InvalidResearchWorkspace):
+    """The citation snapshot changed or reached its revision limit."""

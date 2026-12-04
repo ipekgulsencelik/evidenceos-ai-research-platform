@@ -1,12 +1,23 @@
 """Revalidate bibliographic identity on the server before any persistence."""
 
 import builtins
+from datetime import datetime
 from uuid import UUID
 
 from evidenceos.application.use_cases.academic import VerifyCitation
 from evidenceos.domain.entities.academic import normalize_doi
+from evidenceos.domain.entities.access import (
+    AccessDecisionEvent,
+    Principal,
+    ProjectAction,
+    role_allows,
+)
 from evidenceos.domain.entities.saved_citation import SavedCitation
-from evidenceos.domain.errors import InvalidResearchWorkspace, ProjectNotFound
+from evidenceos.domain.errors import (
+    CitationRevisionConflict,
+    InvalidResearchWorkspace,
+    ProjectNotFound,
+)
 from evidenceos.domain.ports.academic import CitationMetadataProvider
 from evidenceos.domain.ports.repositories import UnitOfWorkFactory
 from evidenceos.domain.ports.saved_citations import SavedCitationRepository
@@ -81,23 +92,69 @@ class ProjectCitationLibrary:
         provider: CitationMetadataProvider,
         expected: SavedCitation,
         expected_title: str,
+        *,
+        actor: Principal | None = None,
+        request_id: str = "",
     ) -> SavedCitation:
-        """Internal use case; expose only behind project WRITE and explicit user consent."""
+        """Reverify outside the transaction; recheck access before writing when exposed."""
         async with self._factory() as uow:
             current = await uow.saved_citations.get(expected.project_id, expected.doi)
             if current is None:
                 raise ProjectNotFound("Citation not found in project")
             if current != expected:
-                raise InvalidResearchWorkspace(
+                raise CitationRevisionConflict(
                     "Citation changed concurrently; reload before refresh"
                 )
         candidate = await verify_snapshot(
             provider, expected.project_id, expected.doi, expected_title
         )
         async with self._factory() as uow:
+            if actor is not None:
+                role = (
+                    None
+                    if actor.is_operator
+                    else await uow.memberships.role_for(
+                        expected.project_id, actor.key, for_update=True
+                    )
+                )
+                allowed = actor.is_operator or role_allows(role, ProjectAction.WRITE)
+                await uow.access_audit.append(
+                    AccessDecisionEvent.create(
+                        actor.key,
+                        expected.project_id,
+                        "citation.refresh",
+                        "allowed" if allowed else "denied",
+                        request_id,
+                    )
+                )
+                if not allowed:
+                    await uow.commit()
+                    raise ProjectNotFound("Project not found")
             refreshed = await uow.saved_citations.refresh(expected, candidate)
             await uow.commit()
             return refreshed
+
+    async def refresh_revision(
+        self,
+        provider: CitationMetadataProvider,
+        project_id: UUID,
+        doi: str,
+        expected_title: str,
+        expected_revision: int,
+        expected_verified_at: datetime,
+        actor: Principal,
+        request_id: str = "",
+    ) -> SavedCitation:
+        normalized = normalize_doi(doi)
+        async with self._factory() as uow:
+            current = await uow.saved_citations.get(project_id, normalized)
+            if current is None:
+                raise ProjectNotFound("Citation not found in project")
+            if current.revision != expected_revision or current.verified_at != expected_verified_at:
+                raise CitationRevisionConflict("Citation changed; reload before refresh")
+        return await self.refresh(
+            provider, current, expected_title, actor=actor, request_id=request_id
+        )
 
     # `list` is a method of this class from here on; name the builtin type explicitly.
     async def history(self, project_id: UUID, doi: str) -> builtins.list[SavedCitation]:

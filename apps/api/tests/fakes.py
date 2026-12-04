@@ -13,7 +13,7 @@ from evidenceos.domain.entities.project import ResearchProject
 from evidenceos.domain.entities.quality import QualityDimension, QualityReviewRevision
 from evidenceos.domain.entities.saved_citation import SavedCitation
 from evidenceos.domain.entities.workspace import LiteratureEntry, ReviewRevision
-from evidenceos.domain.errors import InvalidResearchWorkspace, ProjectNotFound
+from evidenceos.domain.errors import CitationRevisionConflict, ProjectNotFound
 from evidenceos.domain.ports.access import AccessAuditRepository, MembershipRepository
 from evidenceos.domain.ports.library import LibraryRepository
 from evidenceos.domain.ports.quality import QualityReviewRepository
@@ -120,7 +120,9 @@ class FakeMembershipRepository:
     def __init__(self, rows: dict[tuple[UUID, str], ProjectRole] | None = None) -> None:
         self.rows = rows if rows is not None else {}
 
-    async def role_for(self, project_id: UUID, principal_key: str) -> ProjectRole | None:
+    async def role_for(
+        self, project_id: UUID, principal_key: str, *, for_update: bool = False
+    ) -> ProjectRole | None:
         return self.rows.get((project_id, principal_key))
 
     async def upsert(self, membership: ProjectMembership) -> None:
@@ -183,7 +185,7 @@ class FakeSavedCitationRepository:
         if current is None:
             raise ProjectNotFound("Citation not found in project")
         if current != expected:
-            raise InvalidResearchWorkspace("Citation changed concurrently; reload before refresh")
+            raise CitationRevisionConflict("Citation changed concurrently; reload before refresh")
         updated = current.refreshed(candidate)
         if updated != current:
             self.revisions.setdefault(key, []).append(current)

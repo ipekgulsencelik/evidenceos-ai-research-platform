@@ -18,6 +18,7 @@ from evidenceos.application.use_cases.evidence import InvalidEvidenceInput
 from evidenceos.domain.errors import (
     AcademicConfigurationError,
     AcademicProviderError,
+    CitationRevisionConflict,
     InvalidDoi,
     InvalidMembershipChange,
     InvalidProjectTitle,
@@ -152,6 +153,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         request: Request, exc: LiteratureEntryNotFound
     ) -> JSONResponse:
         return JSONResponse(status_code=404, content={"detail": str(exc)})
+
+    @app.exception_handler(CitationRevisionConflict)
+    async def handle_citation_conflict(
+        request: Request, exc: CitationRevisionConflict
+    ) -> JSONResponse:
+        return JSONResponse(
+            status_code=409,
+            content={"detail": str(exc)},
+            headers={"Cache-Control": "no-store"},
+        )
 
     @app.exception_handler(InvalidResearchWorkspace)
     async def handle_invalid_workspace(
