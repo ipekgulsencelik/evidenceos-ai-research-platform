@@ -121,9 +121,7 @@ def test_refresh_preconditions_history_and_permission_recheck() -> None:
         Settings(app_env="test", database_url="postgresql+asyncpg://u:p@localhost:5432/test")
     )
     app.dependency_overrides[get_uow_factory] = lambda: (
-        lambda: FakeUnitOfWork(
-            store, memberships=members, saved_citations=repo, access_audit=audit
-        )
+        lambda: FakeUnitOfWork(store, memberships=members, saved_citations=repo, access_audit=audit)
     )
     app.dependency_overrides[validate_service_credential] = lambda: actor["current"]
     app.dependency_overrides[get_citation_provider] = lambda: provider
