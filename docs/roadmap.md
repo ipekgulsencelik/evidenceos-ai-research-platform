@@ -77,3 +77,5 @@ Provider fault-tolerance increment: independent process-local academic circuit b
 Academic provider concurrency hardening increment: independent fail-fast bulkheads, cancellation-safe release, explicit overload 503 and deterministic concurrent ASGI acceptance tests. Production capacity and distributed admission remain unverified.
 
 Synthetic load measurement increment: finite OpenAlex ASGI scenarios at concurrency 2 and 12, machine-readable CI measurements, structural admission checks and no timing-dependent SLO gate. Deployment-level stress, memory and sustained-load testing remain open.
+
+Repeated resilience increment: deterministic saturation and recovery across 20 cycles in CI, optional bounded 200-cycle run, and Python allocation checkpoints. Extended soak evidence and representative network/container load remain required.

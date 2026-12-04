@@ -47,6 +47,10 @@ jobs:
         run: uv run pytest --cov=evidenceos --cov-report=term-missing --cov-fail-under=80
       - name: Synthetic academic load baseline (no external network)
         run: uv run pytest -s tests/test_academic_load.py
+      - name: Synthetic populated response allocation profile (no external network)
+        run: uv run pytest -s tests/test_academic_memory_profile.py
+      - name: Repeated synthetic resilience cycles (bounded, no external network)
+        run: uv run pytest -s tests/test_academic_resilience_cycles.py -k 20 --deselect tests/test_academic_resilience_cycles.py::test_repeated_resilience_cycles[200]
       - name: Atomic shared rate limits against disposable Redis
         run: |
           docker run -d --name evidenceos-api-rate-redis -p 127.0.0.1:16379:6379 redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe redis-server --save "" --appendonly no --requirepass ci-only-rate-limit-password-01234567890123456789

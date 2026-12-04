@@ -209,3 +209,5 @@ OpenAlex and Crossref use independent process-local circuit breakers (3 consecut
 OpenAlex and Crossref additionally use independent fail-fast bulkheads (four in-flight calls per provider per API process). See [academic provider bulkheads](docs/academic-provider-bulkheads.md) for admission semantics and scope.
 
 A bounded synthetic academic load baseline reports ASGI search latency percentiles, successful and total throughput, CPU time and bulkhead overload behavior without real provider traffic. See [academic load baseline](docs/academic-load-baseline.md).
+
+Repeated synthetic academic resilience cycles exercise overload, provider outage and recovery, with traced Python allocation checkpoints. See [resilience cycles](docs/academic-resilience-cycles.md) for the default CI and opt-in extended scenarios.
