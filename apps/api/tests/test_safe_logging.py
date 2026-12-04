@@ -65,7 +65,9 @@ def test_formatter_does_not_interpolate_arbitrary_message_objects() -> None:
 def test_only_static_readiness_event_is_retained() -> None:
     name = "evidenceos.presentation.api.routes.health"
     formatter = SafeDiagnosticFormatter()
-    record = logging.LogRecord(name, logging.WARNING, "", 0, "health.database_unavailable", (), None)
+    record = logging.LogRecord(
+        name, logging.WARNING, "", 0, "health.database_unavailable", (), None
+    )
     assert json.loads(formatter.format(record))["event"] == "health.database_unavailable"
     record.msg = SECRET
     assert json.loads(formatter.format(record))["event"] == "runtime.diagnostic"
