@@ -1,4 +1,5 @@
 /** Local, bounded collection of source-matched journal drafts. */
+import { assertDraftRenderBudget } from "./export-budget";
 import type { AcademicWork, CitationCheck } from "./academic";
 import { previewJournalCitation, type JournalCitationStyle, type CitationSpan } from "./journal-citation";
 
@@ -50,6 +51,7 @@ export function renderCitationCollection(entries: readonly CitationEntry[], styl
   if (!entries.length || entries.length > COLLECTION_LIMIT || new Set(entries.map(e => e.doi)).size !== entries.length) {
     throw new Error("A collection of 1–25 unique references is required.");
   }
+  assertDraftRenderBudget(entries, style);
   const ordered = orderCitations(entries, style);
   const lines = ordered.map((entry, i) => (style === "vancouver" ? (i + 1) + ". " : "") + entry[style]);
   const notes = ordered.map(entry => entry.doi + ":\n" + entry.warnings[style].map(w => "- " + w).join("\n"));
