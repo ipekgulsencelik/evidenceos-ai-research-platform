@@ -13,6 +13,7 @@ from evidenceos.domain.entities.project import ResearchProject
 from evidenceos.domain.entities.quality import QualityDimension, QualityReviewRevision
 from evidenceos.domain.entities.saved_citation import SavedCitation
 from evidenceos.domain.entities.workspace import LiteratureEntry, ReviewRevision
+from evidenceos.domain.errors import InvalidResearchWorkspace, ProjectNotFound
 from evidenceos.domain.ports.access import AccessAuditRepository, MembershipRepository
 from evidenceos.domain.ports.library import LibraryRepository
 from evidenceos.domain.ports.quality import QualityReviewRepository
@@ -157,6 +158,7 @@ class FakeAccessAuditRepository:
 class FakeSavedCitationRepository:
     def __init__(self) -> None:
         self.items: dict[tuple[UUID, str], SavedCitation] = {}
+        self.revisions: dict[tuple[UUID, str], list[SavedCitation]] = {}
 
     async def add_if_absent(self, citation: SavedCitation) -> bool:
         key = (citation.project_id, citation.doi)
@@ -172,7 +174,24 @@ class FakeSavedCitationRepository:
         return [c for c in self.items.values() if c.project_id == project_id][:limit]
 
     async def delete(self, project_id: UUID, doi: str) -> bool:
+        self.revisions.pop((project_id, doi), None)
         return self.items.pop((project_id, doi), None) is not None
+
+    async def refresh(self, expected: SavedCitation, candidate: SavedCitation) -> SavedCitation:
+        key = (expected.project_id, expected.doi)
+        current = self.items.get(key)
+        if current is None:
+            raise ProjectNotFound("Citation not found in project")
+        if current != expected:
+            raise InvalidResearchWorkspace("Citation changed concurrently; reload before refresh")
+        updated = current.refreshed(candidate)
+        if updated != current:
+            self.revisions.setdefault(key, []).append(current)
+            self.items[key] = updated
+        return updated
+
+    async def history(self, project_id: UUID, doi: str) -> list[SavedCitation]:
+        return list(reversed(self.revisions.get((project_id, doi), [])))
 
 
 class FakeUnitOfWork:

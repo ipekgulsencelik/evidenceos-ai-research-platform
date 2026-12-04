@@ -439,3 +439,112 @@ async def test_postgres_concurrent_citation_quota_and_duplicate() -> None:
         assert len(await service.list(project.id, limit=100)) == 100
     finally:
         await engine.dispose()
+
+
+@pytest.mark.integration
+@pytest.mark.asyncio
+async def test_postgres_citation_refresh_preserves_history_and_rejects_stale_write() -> None:
+    from dataclasses import replace
+
+    from evidenceos.application.use_cases.saved_citations import ProjectCitationLibrary
+    from evidenceos.domain.errors import InvalidResearchWorkspace
+    from tests.test_saved_citations import METADATA, Provider
+
+    dsn = os.getenv("EVIDENCEOS_TEST_DATABASE_URL")
+    if not dsn:
+        pytest.skip("requires an explicit disposable PostgreSQL database")
+    engine = create_async_engine(dsn)
+    try:
+        sessions = async_sessionmaker(engine, expire_on_commit=False)
+
+        def factory() -> SqlAlchemyUnitOfWork:
+            return SqlAlchemyUnitOfWork(sessions)
+
+        project = await CreateProject(factory).execute(
+            CreateProjectCommand("Citation refresh", ResearchDomain.ACADEMIC)
+        )
+        other = await CreateProject(factory).execute(
+            CreateProjectCommand("Other citation refresh", ResearchDomain.ACADEMIC)
+        )
+        service = ProjectCitationLibrary(factory)
+        first = await service.save(Provider(), project.id, METADATA.doi, METADATA.title)
+        untouched = await service.save(Provider(), other.id, METADATA.doi, METADATA.title)
+        assert await service.refresh(Provider(), first, first.title) == first
+        provider = Provider(replace(METADATA, volume="13", journal="Updated Journal"))
+        second = await service.refresh(provider, first, first.title)
+        assert second.revision == 2
+        assert second.journal == "Updated Journal"
+        assert await service.history(project.id, first.doi) == [first]
+        assert await service.list(project.id) == [second]
+        assert await service.list(other.id) == [untouched]
+        assert not await service.history(other.id, first.doi)
+        with pytest.raises(InvalidResearchWorkspace, match="concurrently"):
+            await service.refresh(provider, first, first.title)
+        assert await service.save(Provider(), project.id, first.doi, first.title) == second
+        await service.delete(project.id, first.doi)
+        async with factory() as uow:
+            assert not await uow.saved_citations.history(project.id, first.doi)
+        readded = await service.save(Provider(), project.id, first.doi, first.title)
+        assert readded.revision == 1
+        assert not await service.history(project.id, first.doi)
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.integration
+@pytest.mark.asyncio
+async def test_postgres_concurrent_citation_refresh_keeps_exactly_one_revision() -> None:
+    import asyncio
+    from dataclasses import replace
+
+    from evidenceos.application.use_cases.saved_citations import ProjectCitationLibrary
+    from evidenceos.domain.entities.academic import CitationMetadata
+    from evidenceos.domain.entities.saved_citation import SavedCitation
+    from evidenceos.domain.errors import InvalidResearchWorkspace
+    from tests.test_saved_citations import METADATA, Provider
+
+    dsn = os.getenv("EVIDENCEOS_TEST_DATABASE_URL")
+    if not dsn:
+        pytest.skip("requires an explicit disposable PostgreSQL database")
+    engine = create_async_engine(dsn)
+    try:
+        sessions = async_sessionmaker(engine, expire_on_commit=False)
+
+        def factory() -> SqlAlchemyUnitOfWork:
+            return SqlAlchemyUnitOfWork(sessions)
+
+        project = await CreateProject(factory).execute(
+            CreateProjectCommand("Concurrent citation refresh", ResearchDomain.ACADEMIC)
+        )
+        service = ProjectCitationLibrary(factory)
+        first = await service.save(Provider(), project.id, METADATA.doi, METADATA.title)
+
+        # Both refreshes pass the initial snapshot check before either writes, so
+        # only the row lock and re-comparison in the repository can stop the second.
+        both_checked = asyncio.Barrier(2)
+
+        class GatedProvider(Provider):
+            async def lookup(self, doi: str) -> CitationMetadata | None:
+                await both_checked.wait()
+                return await super().lookup(doi)
+
+        async def attempt(volume: str) -> SavedCitation | InvalidResearchWorkspace:
+            provider = GatedProvider(replace(METADATA, volume=volume))
+            try:
+                return await service.refresh(provider, first, first.title)
+            except InvalidResearchWorkspace as error:
+                return error
+
+        results = await asyncio.wait_for(asyncio.gather(attempt("13"), attempt("14")), timeout=20)
+        winners = [r for r in results if isinstance(r, SavedCitation)]
+        losers = [r for r in results if isinstance(r, InvalidResearchWorkspace)]
+        assert len(winners) == 1
+        assert len(losers) == 1
+        assert "concurrently" in str(losers[0])
+        winner = winners[0]
+        assert winner.revision == 2
+        assert winner.volume in {"13", "14"}
+        assert await service.list(project.id) == [winner]
+        assert await service.history(project.id, first.doi) == [first]
+    finally:
+        await engine.dispose()

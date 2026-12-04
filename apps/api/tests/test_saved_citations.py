@@ -84,3 +84,32 @@ async def test_rejects_nonmatching_or_invalid_title(title: str) -> None:
     with pytest.raises(InvalidResearchWorkspace):
         await SaveVerifiedCitation(Provider(), repo).execute(uuid4(), METADATA.doi, title)
     assert not repo.items
+
+
+@pytest.mark.asyncio
+async def test_revision_refresh_noop_conflict_history_and_limit() -> None:
+    from datetime import timedelta
+
+    repo = FakeSavedCitationRepository()
+    first = await SaveVerifiedCitation(Provider(), repo).execute(
+        uuid4(), METADATA.doi, METADATA.title
+    )
+    assert first.revision == 1
+    later = replace(first, verified_at=first.verified_at + timedelta(seconds=1))
+    assert await repo.refresh(first, later) == first
+    assert not await repo.history(first.project_id, first.doi)
+    second = await repo.refresh(first, replace(later, volume="13"))
+    assert second.revision == 2
+    assert second.volume == "13"
+    assert await repo.history(first.project_id, first.doi) == [first]
+    with pytest.raises(InvalidResearchWorkspace, match="concurrently"):
+        await repo.refresh(first, later)
+    with pytest.raises(InvalidResearchWorkspace, match="identity"):
+        second.refreshed(replace(later, project_id=uuid4()))
+    with pytest.raises(InvalidResearchWorkspace, match="newer"):
+        second.refreshed(replace(first, volume="14"))
+    capped = replace(second, revision=20)
+    with pytest.raises(InvalidResearchWorkspace, match="limit"):
+        capped.refreshed(replace(later, volume="14"))
+    assert await repo.delete(first.project_id, first.doi)
+    assert not await repo.history(first.project_id, first.doi)

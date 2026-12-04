@@ -3,7 +3,17 @@
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import JSON, CheckConstraint, DateTime, ForeignKey, Index, String, Text, Uuid
+from sqlalchemy import (
+    JSON,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    ForeignKeyConstraint,
+    Index,
+    String,
+    Text,
+    Uuid,
+)
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -154,6 +164,7 @@ class SavedCitationRow(Base):
     __table_args__ = (
         Index("ix_saved_citations_project_verified", "project_id", "verified_at", "doi"),
         CheckConstraint("publication_year BETWEEN 1 AND 9999", name="ck_saved_citations_year"),
+        CheckConstraint("revision BETWEEN 1 AND 20", name="ck_saved_citations_revision"),
     )
 
     project_id: Mapped[UUID] = mapped_column(
@@ -162,6 +173,37 @@ class SavedCitationRow(Base):
         primary_key=True,
     )
     doi: Mapped[str] = mapped_column(String(255), primary_key=True)
+    title: Mapped[str] = mapped_column(String(500), nullable=False)
+    publication_year: Mapped[int | None] = mapped_column(nullable=True)
+    authors: Mapped[list[dict[str, str | None]]] = mapped_column(JSON, nullable=False)
+    verified_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    publication_type: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    journal: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    volume: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    issue: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    pages: Mapped[str | None] = mapped_column(String(160), nullable=True)
+    article_number: Mapped[str | None] = mapped_column(String(80), nullable=True)
+
+    revision: Mapped[int] = mapped_column(nullable=False, default=1, server_default="1")
+
+
+class SavedCitationRevisionRow(Base):
+    __tablename__ = "saved_citation_revisions"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["project_id", "doi"],
+            ["saved_citations.project_id", "saved_citations.doi"],
+            ondelete="CASCADE",
+        ),
+        CheckConstraint("revision BETWEEN 1 AND 19", name="ck_saved_citation_revisions_number"),
+        CheckConstraint(
+            "publication_year BETWEEN 1 AND 9999", name="ck_saved_citation_revisions_year"
+        ),
+    )
+
+    project_id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True)
+    doi: Mapped[str] = mapped_column(String(255), primary_key=True)
+    revision: Mapped[int] = mapped_column(primary_key=True)
     title: Mapped[str] = mapped_column(String(500), nullable=False)
     publication_year: Mapped[int | None] = mapped_column(nullable=True)
     authors: Mapped[list[dict[str, str | None]]] = mapped_column(JSON, nullable=False)

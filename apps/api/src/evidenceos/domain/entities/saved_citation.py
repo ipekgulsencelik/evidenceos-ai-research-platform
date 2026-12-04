@@ -1,6 +1,6 @@
 """Server-verified bibliographic identity, not scientific claim evidence."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from uuid import UUID
 
@@ -22,6 +22,19 @@ class SavedCitation:
     issue: str | None = None
     pages: str | None = None
     article_number: str | None = None
+    revision: int = 1
+
+    def refreshed(self, candidate: "SavedCitation") -> "SavedCitation":
+        """A source snapshot changes only through an explicit, bounded refresh."""
+        if (self.project_id, self.doi) != (candidate.project_id, candidate.doi):
+            raise InvalidResearchWorkspace("Citation identity cannot change")
+        if replace(candidate, verified_at=self.verified_at, revision=self.revision) == self:
+            return self
+        if self.revision >= 20:
+            raise InvalidResearchWorkspace("Citation revision limit reached (20)")
+        if candidate.verified_at <= self.verified_at:
+            raise InvalidResearchWorkspace("Refresh verification must be newer")
+        return replace(candidate, revision=self.revision + 1)
 
     @classmethod
     def from_verified(cls, project_id: UUID, check: CitationCheck) -> "SavedCitation":
