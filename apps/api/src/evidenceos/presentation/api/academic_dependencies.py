@@ -17,5 +17,5 @@ def get_citation_provider(request: Request) -> CitationMetadataProvider:
     return CrossrefCitationAdapter(
         request.app.state.http_client,
         request.app.state.settings.crossref_contact_email,
-        deadline_seconds=request.app.state.settings.research_timeout_seconds
+        deadline_seconds=request.app.state.settings.research_timeout_seconds,
     )
