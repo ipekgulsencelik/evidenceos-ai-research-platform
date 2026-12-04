@@ -67,3 +67,5 @@ Citation production-hardening increment: gated optional OIDC/Crossref browser ac
 Academic search hardening increment: shared bounded OpenAlex transport, result and metadata work limits, canonical work links and deterministic failure tests. No change to domain provider interfaces; live acceptance and measured load tests remain pending.
 
 Gateway resource protection increment: bounded backend JSON streaming, framing and UTF-8 checks, generic failure handling and regression tests. Direct FastAPI allocation bounds and third-party logging remain separate work.
+
+Runtime logging hardening increment: fixed-schema diagnostic formatter, explicit default Uvicorn log configuration, suppressed HTTP client INFO and access logs, secret-bearing exception regression tests. Other processes and staging log collection remain separate acceptance gates.
