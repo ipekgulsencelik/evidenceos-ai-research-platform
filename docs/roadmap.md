@@ -57,3 +57,5 @@ Native Word draft export: APA 7 and Vancouver `.docx` for the persistent selecti
 Citation acceptance increment: synthetic browser workflow and all eight downloads, independent DOCX ZIP/XML checks and real PostgreSQL concurrent quota regression added to CI. Live Crossref + OIDC + PostgreSQL acceptance, real Word/importers, metadata refresh/versioning and independent production approval remain outstanding.
 
 Citation versioning foundation: migration 0008, immutable superseded snapshots, bounded 20-version retention, explicit strict verification, no-op refresh and stale-write rejection. Internal use cases only; protected refresh/history API, UI, audit integration and real-provider acceptance remain open.
+
+Citation revision API increment: WRITE + high-cost refresh, READ history, exact revision/timestamp preconditions, typed 409 conflicts, transaction-scoped membership recheck, audit decisions and API/PostgreSQL regressions. Web proxy, revision comparison UI and live provider acceptance remain outstanding.
