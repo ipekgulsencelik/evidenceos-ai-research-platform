@@ -16,6 +16,36 @@ from evidenceos.infrastructure.providers.circuit_breaker import CircuitBreaker
 from evidenceos.presentation.api.app import create_app
 
 
+def allocation_bucket(filename: str) -> str:
+    """Classify allocator locations without exposing paths or source text."""
+    normalized = "/" + filename.replace("\\", "/").strip("/")
+    for package in (
+        "evidenceos",
+        "_pytest",
+        "pytest_asyncio",
+        "httpx",
+        "httpcore",
+        "fastapi",
+        "starlette",
+        "anyio",
+        "pydantic",
+        "logging",
+        "asyncio",
+        "tracemalloc",
+    ):
+        if f"/{package}/" in normalized or normalized.endswith(f"/{package}.py"):
+            return package
+    if normalized.endswith("/test_academic_resilience_cycles.py"):
+        return "benchmark"
+    return "other"
+
+
+def test_allocation_bucket_uses_fixed_labels() -> None:
+    assert allocation_bucket("/private/path/site-packages/_pytest/logging.py") == "_pytest"
+    assert allocation_bucket("C:\\private\\src\\evidenceos\\module.py") == "evidenceos"
+    assert allocation_bucket("/private/unknown.py") == "other"
+
+
 @pytest.mark.asyncio
 @pytest.mark.parametrize("cycles", [20, 200])
 async def test_repeated_resilience_cycles(cycles: int) -> None:
@@ -45,6 +75,8 @@ async def test_repeated_resilience_cycles(cycles: int) -> None:
     release = asyncio.Event()
     statuses: Counter[int] = Counter()
     checkpoints: list[int] = []
+    diagnose = os.environ.get("EVIDENCEOS_PROFILE_ALLOCATIONS") == "1"
+    buckets: Counter[str] = Counter()
 
     async def upstream(request: httpx.Request) -> httpx.Response:
         nonlocal active, peak_active, provider_calls
@@ -125,6 +157,7 @@ async def test_repeated_resilience_cycles(cycles: int) -> None:
         started = perf_counter()
         try:
             gc.collect()
+            before = tracemalloc.take_snapshot() if diagnose else None
             baseline, _ = tracemalloc.get_traced_memory()
             tracemalloc.reset_peak()
             async with asyncio.timeout(60 if cycles == 20 else 180):
@@ -135,6 +168,10 @@ async def test_repeated_resilience_cycles(cycles: int) -> None:
                         current, _ = tracemalloc.get_traced_memory()
                         checkpoints.append(current - baseline)
             current, peak = tracemalloc.get_traced_memory()
+            if before is not None:
+                after = tracemalloc.take_snapshot()
+                for stat in after.compare_to(before, "filename"):
+                    buckets[allocation_bucket(stat.traceback[0].filename)] += stat.size_diff
         finally:
             tracemalloc.stop()
         elapsed = perf_counter() - started
@@ -159,6 +196,7 @@ async def test_repeated_resilience_cycles(cycles: int) -> None:
                 "peak_traced_bytes_above_baseline": peak - baseline,
                 "final_traced_bytes_delta": current - baseline,
                 "retained_deltas": checkpoints,
+                "allocation_net_bytes_by_bucket": dict(buckets) if diagnose else None,
             },
             sort_keys=True,
         )
