@@ -65,3 +65,5 @@ Citation revision web increment: guarded Next.js refresh/history gateway, exact 
 Citation production-hardening increment: gated optional OIDC/Crossref browser acceptance with public DOI, explicit staging confirmation, RBAC/CSRF/stale revision checks, refresh/archive consistency and scoped cleanup. Actual staging execution remains required; no production approval implied.
 
 Academic search hardening increment: shared bounded OpenAlex transport, result and metadata work limits, canonical work links and deterministic failure tests. No change to domain provider interfaces; live acceptance and measured load tests remain pending.
+
+Gateway resource protection increment: bounded backend JSON streaming, framing and UTF-8 checks, generic failure handling and regression tests. Direct FastAPI allocation bounds and third-party logging remain separate work.
