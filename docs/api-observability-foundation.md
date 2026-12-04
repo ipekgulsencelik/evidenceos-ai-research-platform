@@ -26,8 +26,11 @@ the traceback in this **structured event**.
 database URLs, client IPs, query strings, PDF contents, prompts,
 researcher notes, request bodies, response bodies or exception messages.
 A caller-supplied `X-Request-ID` is ignored; the API generates a UUID.
-The Docker API command disables Uvicorn's legacy access logs because
-those can emit arbitrary request paths and query strings.
+The Docker API log configuration discards Uvicorn's legacy access logs because
+those can emit arbitrary request paths and query strings. An explicit NullHandler
+prevents Python's lastResort fallback from printing critical records. Do not add
+Uvicorn's --no-access-log flag to this configuration: it clears the handlers
+after dictConfig. The configured access logger discards records instead.
 
 ## Runtime diagnostic privacy
 
@@ -51,7 +54,7 @@ separate, preserving correlation IDs and route-group metrics.
 For local development from `apps/api`, use the same policy with:
 
 ```powershell
-uv run uvicorn evidenceos.presentation.api.app:app --no-access-log --log-config logging.json
+uv run uvicorn evidenceos.presentation.api.app:app --log-config logging.json
 ```
 
 This deliberately trades diagnostic detail for privacy. It is not a global
