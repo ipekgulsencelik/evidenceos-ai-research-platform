@@ -204,9 +204,7 @@ async def run() -> None:
             "successful_requests_per_second": round(counts[200] / seconds, 3),
             "success_latency": percentiles([ms for status, ms in values if status == 200]),
             "overload_latency": (
-                percentiles([ms for status, ms in values if status == 503])
-                if counts[503]
-                else None
+                percentiles([ms for status, ms in values if status == 503]) if counts[503] else None
             ),
         }
     print(
