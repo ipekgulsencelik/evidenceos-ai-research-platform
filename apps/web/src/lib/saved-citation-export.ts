@@ -6,6 +6,7 @@ import { previewSavedJournalCitation, type JournalCitationStyle } from "./journa
 import { richCollectionArtifact } from "./rich-citation";
 import { docxCollectionArtifact, type DocxArtifact } from "./docx-citation";
 import { isSavedCitationList, type SavedCitation } from "./saved-citations";
+import { assertSavedExportBudget } from "./export-budget";
 
 export type SavedExportFormat = "apa7-txt" | "apa7-html" | "vancouver-txt" | "vancouver-html" | "bibtex" | "ris";
 
@@ -13,6 +14,7 @@ function validateSelection(projectId: string, entries: readonly SavedCitation[])
   if (!entries.length || entries.length > COLLECTION_LIMIT || !isSavedCitationList(entries, projectId)) {
     throw new Error("Select 1–25 unique references from this project.");
   }
+  assertSavedExportBudget(entries);
 }
 
 export function exportSavedCitations(projectId: string, entries: readonly SavedCitation[], format: SavedExportFormat): TextDownloadArtifact {

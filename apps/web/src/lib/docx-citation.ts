@@ -2,6 +2,7 @@
 import { COLLECTION_LIMIT, orderCitations, type CitationEntry } from "./citation-collection";
 import type { CitationSpan, JournalCitationStyle } from "./journal-citation";
 import { storedZip } from "./stored-zip";
+import { assertDraftRenderBudget } from "./export-budget";
 
 export interface DocxArtifact {
   readonly filename: string;
@@ -16,19 +17,17 @@ const packageRel = "http://schemas.openxmlformats.org/package/2006/relationships
 
 function escapeXml(value: string): string {
   // XML 1.0 excludes most control characters, lone surrogates and U+FFFE/FFFF.
-  return Array.from(value).map(c => {
-    const cp = c.codePointAt(0)!;
-    if (!(cp === 9 || cp === 10 || cp === 13 || (cp >= 32 && cp <= 0xd7ff) ||
-      (cp >= 0xe000 && cp <= 0xfffd) || (cp >= 0x10000 && cp <= 0x10ffff))) return "\ufffd";
+  // Unicode regex mode preserves valid surrogate pairs without per-character arrays.
+  return value.replace(/[&<>"\x27\u0000-\u0008\u000b\u000c\u000e-\u001f\ud800-\udfff\ufffe\uffff]/gu, c => {
     switch (c) {
       case "&": return "&amp;";
       case "<": return "&lt;";
       case ">": return "&gt;";
       case '"': return "&quot;";
       case "'": return "&apos;";
-      default: return c;
+      default: return "\ufffd";
     }
-  }).join("");
+  });
 }
 
 function run(span: CitationSpan, italic = false, bold = false): string {
@@ -56,6 +55,7 @@ export function docxCollectionArtifact(entries: readonly CitationEntry[], style:
   if (!entries.length || entries.length > COLLECTION_LIMIT || new Set(entries.map(e => e.doi)).size !== entries.length) {
     throw new Error("A collection of 1–25 unique references is required.");
   }
+  assertDraftRenderBudget(entries, style);
   const ordered = orderCitations(entries, style);
   const references = ordered.map(entry => {
     const number = style === "vancouver" ? '<w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr>' : "";
