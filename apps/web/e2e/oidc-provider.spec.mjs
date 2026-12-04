@@ -11,6 +11,9 @@ const userA = process.env.EVIDENCEOS_E2E_USER_A;
 const passwordA = process.env.EVIDENCEOS_E2E_PASSWORD_A;
 const userB = process.env.EVIDENCEOS_E2E_USER_B;
 const passwordB = process.env.EVIDENCEOS_E2E_PASSWORD_B;
+const citationEnabled = process.env.EVIDENCEOS_E2E_CITATION_LIVE === "1";
+const citationDoi = process.env.EVIDENCEOS_E2E_CITATION_DOI;
+const citationTitle = process.env.EVIDENCEOS_E2E_CITATION_TITLE;
 
 function assertStagingConfiguration() {
   for (const [name, value] of Object.entries({
@@ -21,6 +24,11 @@ function assertStagingConfiguration() {
     EVIDENCEOS_E2E_PASSWORD_B: passwordB,
   })) {
     if (!value) throw new Error(name + " is required for the gated OIDC staging test.");
+  }
+  if (citationEnabled && (!citationDoi || citationDoi.length > 255 ||
+      !/^10\.\d{4,9}\/[!-~]+$/.test(citationDoi) || citationDoi !== citationDoi.toLowerCase() ||
+      !citationTitle || citationTitle.trim() !== citationTitle || citationTitle.length > 500)) {
+    throw new Error("Live citation acceptance requires a canonical public DOI and its exact Crossref title.");
   }
   const url = new URL(origin);
   // HTTP is permitted ONLY for the pinned isolated loopback Docker staging
@@ -102,6 +110,81 @@ async function logOutAtProvider(page, context) {
   await expect(page.locator('input[name="username"]')).toBeVisible({ timeout: 45000 });
 }
 
+/** No artificial metadata changes: live Crossref may legitimately return an unchanged snapshot. */
+async function exerciseLiveCitation(owner, ownerContext, memberContext, projectId) {
+  const url = origin + "/api/projects/" + projectId + "/citations";
+  const historyUrl = url + "/history?" + new URLSearchParams({ doi: citationDoi });
+  const identity = { doi: citationDoi, expected_title: citationTitle };
+  const list = async () => {
+    const response = await ownerContext.request.get(url);
+    expect(response.status()).toBe(200);
+    expect(response.headers()["cache-control"]).toBe("no-store");
+    return response.json();
+  };
+  expect(await list()).toEqual([]);
+  const saved = await ownerContext.request.post(url, { headers: { Origin: origin }, data: identity });
+  expect(saved.status()).toBe(200);
+  const first = await saved.json();
+  expect(first).toMatchObject({ project_id: projectId, doi: citationDoi, revision: 1 });
+  expect(first.authors.length).toBeGreaterThan(0);
+  expect(await list()).toEqual([first]);
+  const initialHistory = await ownerContext.request.get(historyUrl);
+  expect(initialHistory.status()).toBe(200);
+  expect(await initialHistory.json()).toEqual([]);
+
+  const precondition = {
+    ...identity, expected_revision: first.revision, expected_verified_at: first.verified_at,
+  };
+  // Exercise the authenticated web gateway, not direct backend credentials.
+  expect((await memberContext.request.get(historyUrl)).status()).toBe(200);
+  expect((await memberContext.request.post(url + "/refresh", {
+    headers: { Origin: origin }, data: precondition,
+  })).status()).toBe(404);
+  expect((await ownerContext.request.post(url + "/refresh", {
+    headers: { Origin: "https://attacker.invalid" }, data: precondition,
+  })).status()).toBe(403);
+  expect((await ownerContext.request.post(url + "/refresh", {
+    headers: { Origin: origin }, data: { ...precondition, expected_revision: 20 },
+  })).status()).toBe(409);
+  expect(await list()).toEqual([first]);
+
+  // Genuine Chromium interaction starts exactly one explicit refresh.
+  await owner.page.reload();
+  const library = owner.page.getByRole("region", { name: "Persistent citation library" });
+  await library.getByLabel("Destination project").selectOption(projectId);
+  const panel = library.getByRole("region", { name: "Metadata revisions for " + first.title });
+  await expect(panel.getByText(/Current revision: 1/)).toBeVisible();
+  await panel.getByRole("button", { name: "Manage metadata revisions" }).click();
+  await panel.getByLabel("Exact title for refresh").fill(citationTitle);
+  const refreshResponse = owner.page.waitForResponse(r =>
+    r.url() === url + "/refresh" && r.request().method() === "POST", { timeout: 45000 });
+  await panel.getByRole("button", { name: "Verify and refresh metadata" }).click();
+  expect((await refreshResponse).status()).toBe(200);
+  await expect(library.getByText(/^(No metadata change\.|Metadata refreshed\. Previous revision archived\.)$/)).toBeVisible({ timeout: 45000 });
+
+  const entries = await list();
+  expect(entries).toHaveLength(1);
+  const current = entries[0];
+  expect(current).toMatchObject({ project_id: projectId, doi: citationDoi });
+  expect([1, 2]).toContain(current.revision);
+  const history = await ownerContext.request.get(historyUrl);
+  expect(history.status()).toBe(200);
+  expect(history.headers()["cache-control"]).toBe("no-store");
+  if (current.revision === 1) {
+    expect(current).toEqual(first);
+    expect(await history.json()).toEqual([]);
+  } else {
+    expect(await history.json()).toEqual([first]);
+    expect(current.verified_at).not.toBe(first.verified_at);
+  }
+  const readOnlyHistory = await memberContext.request.get(historyUrl);
+  expect(readOnlyHistory.status()).toBe(200);
+  expect(await readOnlyHistory.json()).toEqual(current.revision === 1 ? [] : [first]);
+  return { url, historyUrl, precondition: {
+    ...identity, expected_revision: current.revision, expected_verified_at: current.verified_at,
+  } };
+}
+
 test("real IdP PKCE, two users, RBAC, CSRF, logout and stolen-cookie replay", async ({ browser }) => {
   assertStagingConfiguration();
   const ownerContext = await browser.newContext();
@@ -154,6 +237,11 @@ test("real IdP PKCE, two users, RBAC, CSRF, logout and stolen-cookie replay", as
       headers: { Origin: origin },
     })).status()).toBe(404);
 
+    // Opt-in only: public bibliographic identity sent to the configured live provider.
+    const citation = citationEnabled
+      ? await exerciseLiveCitation(owner, ownerContext, memberContext, project.id)
+      : null;
+
     const ownerMutation = await ownerContext.request.put(members + "/" + owner.key, {
       headers: { Origin: origin }, data: { role: "viewer" },
     });
@@ -165,6 +253,20 @@ test("real IdP PKCE, two users, RBAC, CSRF, logout and stolen-cookie replay", as
     expect(revoke.status()).toBe(204);
     expect((await memberContext.request.get(library)).status()).toBe(404);
     expect((await listProjects(memberContext)).some((p) => p.id === project.id)).toBe(false);
+
+    if (citation) {
+      expect((await memberContext.request.get(citation.historyUrl)).status()).toBe(404);
+      expect((await memberContext.request.post(citation.url + "/refresh", {
+        headers: { Origin: origin }, data: citation.precondition,
+      })).status()).toBe(404);
+      // The project is disposable and retained for existing E2E semantics.
+      // Explicitly remove only the citation created by this scenario.
+      expect((await ownerContext.request.delete(citation.url + "?" + new URLSearchParams({ doi: citationDoi }), {
+        headers: { Origin: origin },
+      })).status()).toBe(204);
+      expect((await ownerContext.request.get(citation.historyUrl)).status()).toBe(404);
+      console.log("Live citation acceptance: refresh, history, RBAC, CSRF, conflict and cleanup passed.");
+    }
 
     // Browser logout must revoke the Redis allowlist entry, not just clear
     // the user's local browser cookie. Replaying a copied cookie must fail.
