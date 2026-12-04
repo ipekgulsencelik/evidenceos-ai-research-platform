@@ -69,3 +69,5 @@ Academic search hardening increment: shared bounded OpenAlex transport, result a
 Gateway resource protection increment: bounded backend JSON streaming, framing and UTF-8 checks, generic failure handling and regression tests. Direct FastAPI allocation bounds and third-party logging remain separate work.
 
 Runtime logging hardening increment: fixed-schema diagnostic formatter, explicit default Uvicorn log configuration, suppressed HTTP client INFO and access logs, secret-bearing exception regression tests. Other processes and staging log collection remain separate acceptance gates.
+
+Direct API response hardening increment: finite ASGI response buffering, byte/frame budgets, atomic rejection and request correlation. Serialization allocations, concurrency and measured capacity remain separate gates.
