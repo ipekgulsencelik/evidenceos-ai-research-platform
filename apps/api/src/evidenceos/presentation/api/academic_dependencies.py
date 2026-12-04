@@ -9,7 +9,9 @@ from evidenceos.infrastructure.providers.openalex import OpenAlexSearchAdapter
 
 def get_search_provider(request: Request) -> AcademicSearchProvider:
     return OpenAlexSearchAdapter(
-        request.app.state.http_client, request.app.state.settings.openalex_api_key
+        request.app.state.http_client,
+        request.app.state.settings.openalex_api_key,
+        deadline_seconds=request.app.state.settings.research_timeout_seconds,
     )
 
 
