@@ -113,7 +113,9 @@ class ProjectCitationLibrary:
                 role = (
                     None
                     if actor.is_operator
-                    else await uow.memberships.role_for(expected.project_id, actor.key)
+                    else await uow.memberships.role_for(
+                        expected.project_id, actor.key, for_update=True
+                    )
                 )
                 allowed = actor.is_operator or role_allows(role, ProjectAction.WRITE)
                 await uow.access_audit.append(
@@ -148,10 +150,7 @@ class ProjectCitationLibrary:
             current = await uow.saved_citations.get(project_id, normalized)
             if current is None:
                 raise ProjectNotFound("Citation not found in project")
-            if (
-                current.revision != expected_revision
-                or current.verified_at != expected_verified_at
-            ):
+            if current.revision != expected_revision or current.verified_at != expected_verified_at:
                 raise CitationRevisionConflict("Citation changed; reload before refresh")
         return await self.refresh(
             provider, current, expected_title, actor=actor, request_id=request_id
