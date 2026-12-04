@@ -40,3 +40,11 @@ class InvalidMembershipChange(DomainError):
 
 class CitationRevisionConflict(InvalidResearchWorkspace):
     """The citation snapshot changed or reached its revision limit."""
+
+
+class AcademicProviderCircuitOpen(AcademicProviderError):
+    """A provider is temporarily isolated after repeated upstream failures."""
+
+    def __init__(self, retry_after_seconds: int) -> None:
+        super().__init__("Academic provider temporarily unavailable; retry later.")
+        self.retry_after_seconds = retry_after_seconds
