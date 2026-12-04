@@ -1,12 +1,12 @@
 """Crossref DOI metadata lookup; never interprets absence as a nonexistent DOI globally."""
 
-from typing import Any
 from urllib.parse import quote
 
 import httpx
 
 from evidenceos.domain.entities.academic import CitationAuthor, CitationMetadata, normalize_doi
-from evidenceos.domain.errors import AcademicProviderError, InvalidDoi
+from evidenceos.domain.errors import AcademicProviderError
+from evidenceos.infrastructure.providers.bounded_json import read_bounded_json
 
 
 def _text(value: object, maximum: int = 500) -> str | None:
@@ -53,10 +53,18 @@ def _parse_authors(value: object) -> tuple[CitationAuthor, ...]:
 
 class CrossrefCitationAdapter:
     BASE_URL = "https://api.crossref.org/works/"
+    MAX_RESPONSE_BYTES = 2 * 1024 * 1024
 
-    def __init__(self, client: httpx.AsyncClient, contact_email: str | None = None) -> None:
+    def __init__(
+        self,
+        client: httpx.AsyncClient,
+        contact_email: str | None = None,
+        *,
+        deadline_seconds: float = 8.0,
+    ) -> None:
         self._client = client
         self._contact_email = contact_email
+        self._deadline_seconds = deadline_seconds
 
     async def lookup(self, doi: str) -> CitationMetadata | None:
         params = {"mailto": self._contact_email} if self._contact_email else None
@@ -67,13 +75,17 @@ class CrossrefCitationAdapter:
             )
         }
         try:
-            response = await self._client.get(
-                self.BASE_URL + quote(doi, safe=""), params=params, headers=headers
+            payload = await read_bounded_json(
+                self._client,
+                self.BASE_URL + quote(doi, safe=""),
+                params=params,
+                headers=headers,
+                max_bytes=self.MAX_RESPONSE_BYTES,
+                deadline_seconds=self._deadline_seconds,
+                allow_not_found=True,
             )
-            if response.status_code == 404:
+            if payload is None:
                 return None
-            response.raise_for_status()
-            payload: Any = response.json()
             if not isinstance(payload, dict) or not isinstance(payload.get("message"), dict):
                 raise ValueError("Unexpected Crossref payload")
             item = payload["message"]
@@ -111,5 +123,5 @@ class CrossrefCitationAdapter:
                 pages=_text(item.get("page"), 160) if reported_doi else None,
                 article_number=_text(item.get("article-number"), 80) if reported_doi else None,
             )
-        except (httpx.HTTPError, ValueError, TypeError, KeyError, InvalidDoi) as exc:
+        except (httpx.HTTPError, ValueError, TypeError, KeyError, TimeoutError, RecursionError) as exc:
             raise AcademicProviderError("Crossref lookup temporarily unavailable") from exc
