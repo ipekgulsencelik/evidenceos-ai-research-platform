@@ -156,9 +156,7 @@ async def test_independent_provider_circuits_and_api_retry_hint() -> None:
 
     async with (
         httpx.AsyncClient(transport=httpx.MockTransport(upstream)) as mock,
-        httpx.AsyncClient(
-            transport=httpx.ASGITransport(app=app), base_url="http://test"
-        ) as client,
+        httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client,
     ):
         app.state.http_client = mock
         for _ in range(3):
