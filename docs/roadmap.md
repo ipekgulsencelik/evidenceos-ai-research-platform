@@ -71,3 +71,5 @@ Gateway resource protection increment: bounded backend JSON streaming, framing a
 Runtime logging hardening increment: fixed-schema diagnostic formatter, explicit default Uvicorn log configuration, suppressed HTTP client INFO and access logs, secret-bearing exception regression tests. Other processes and staging log collection remain separate acceptance gates.
 
 Direct API response hardening increment: finite ASGI response buffering, byte/frame budgets, atomic rejection and request correlation. Serialization allocations, concurrency and measured capacity remain separate gates.
+
+Provider fault-tolerance increment: independent process-local academic circuit breakers, typed temporary 503 with Retry-After, generation-safe recovery and deterministic acceptance tests. Distributed state, bulkheads, live outage drills and load metrics remain open.
