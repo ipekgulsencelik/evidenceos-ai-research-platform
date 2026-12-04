@@ -11,6 +11,9 @@
       "class": "logging.StreamHandler",
       "formatter": "safe",
       "stream": "ext://sys.stderr"
+    },
+    "discard": {
+      "class": "logging.NullHandler"
     }
   },
   "root": {
@@ -35,7 +38,9 @@
       "propagate": false
     },
     "uvicorn.access": {
-      "handlers": [],
+      "handlers": [
+        "discard"
+      ],
       "level": "CRITICAL",
       "propagate": false
     },
