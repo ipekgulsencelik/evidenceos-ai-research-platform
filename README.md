@@ -207,3 +207,5 @@ The FastAPI finite-response egress guard enforces a 16 MiB byte limit before for
 OpenAlex and Crossref use independent process-local circuit breakers (3 consecutive failures, 30-second cooldown, one half-open probe). See [academic provider resilience](docs/academic-provider-circuit-breakers.md) for behavior and boundaries.
 
 OpenAlex and Crossref additionally use independent fail-fast bulkheads (four in-flight calls per provider per API process). See [academic provider bulkheads](docs/academic-provider-bulkheads.md) for admission semantics and scope.
+
+A bounded synthetic academic load baseline reports ASGI search latency percentiles, successful and total throughput, CPU time and bulkhead overload behavior without real provider traffic. See [academic load baseline](docs/academic-load-baseline.md).
