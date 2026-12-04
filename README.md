@@ -211,3 +211,5 @@ OpenAlex and Crossref additionally use independent fail-fast bulkheads (four in-
 A bounded synthetic academic load baseline reports ASGI search latency percentiles, successful and total throughput, CPU time and bulkhead overload behavior without real provider traffic. See [academic load baseline](docs/academic-load-baseline.md).
 
 Repeated synthetic academic resilience cycles exercise overload, provider outage and recovery, with traced Python allocation checkpoints. See [resilience cycles](docs/academic-resilience-cycles.md) for the default CI and opt-in extended scenarios.
+
+The isolated real HTTP/1.1 load benchmark exercises Uvicorn, service-token authentication and academic capacity protection over container loopback with synthetic providers. See [loopback HTTP load](docs/academic-loopback-http-load.md).
