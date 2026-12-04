@@ -89,19 +89,20 @@ def test_container_logging_config_routes_runtime_diagnostics_to_safe_formatter()
     dockerfile = (root / "Dockerfile").read_text(encoding="utf-8")
     assert "COPY logging.json ./logging.json" in dockerfile
     assert '"--log-config", "/app/logging.json"' in dockerfile
-    assert '"--no-access-log"' in dockerfile
+    # Uvicorn's --no-access-log clears handlers after dictConfig, enabling lastResort.
+    assert '"--no-access-log"' not in dockerfile
 
 
 def test_actual_logging_config_in_isolated_process() -> None:
     root = Path(__file__).resolve().parents[1]
     script = """
-import json
 import logging
-import logging.config
 import sys
 
-with open(sys.argv[1], encoding="utf-8") as source:
-    logging.config.dictConfig(json.load(source))
+import uvicorn
+
+# Exercise Uvicorn's real configuration order, not only dictConfig.
+uvicorn.Config("unused:app", log_config=sys.argv[1])
 secret = "synthetic-private-token-0123456789"
 logging.getLogger("httpx").info("GET https://example.invalid/?key=%s", secret)
 logging.getLogger("uvicorn.access").critical("GET /private/%s", secret)
