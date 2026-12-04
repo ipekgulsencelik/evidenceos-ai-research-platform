@@ -42,6 +42,16 @@ class CitationRevisionConflict(InvalidResearchWorkspace):
     """The citation snapshot changed or reached its revision limit."""
 
 
+class AcademicProviderDataError(AcademicProviderError):
+    """The provider answered, but not with a usable result for this request.
+
+    Examples: an alias DOI redirect, HTTP 400/404/410/422, a record whose
+    reported DOI differs, or one record over a size budget. This says nothing
+    about provider health, so circuit breakers must not count it: otherwise
+    one user's input could isolate the provider for everyone.
+    """
+
+
 class AcademicProviderCircuitOpen(AcademicProviderError):
     """A provider is temporarily isolated after repeated upstream failures."""
 
