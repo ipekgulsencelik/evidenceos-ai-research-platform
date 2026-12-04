@@ -7,6 +7,11 @@ on:
         type: boolean
         required: true
         default: false
+      confirm_live_citation:
+        description: "Also verify a public DOI through live Crossref in disposable staging"
+        type: boolean
+        required: true
+        default: false
 
 permissions:
   contents: read
@@ -18,13 +23,17 @@ concurrency:
 jobs:
   oidc-provider-e2e:
     if: ${{ inputs.confirm_disposable_staging == true }}
-    runs-on: ubuntu-latest
+    # Locked Playwright 1.56.1 is supported on Ubuntu 24.04.
+    runs-on: ubuntu-24.04
     environment: oidc-e2e
     timeout-minutes: 20
     defaults:
       run:
         working-directory: apps/web
     env:
+      EVIDENCEOS_E2E_CITATION_LIVE: ${{ inputs.confirm_live_citation && '1' || '0' }}
+      EVIDENCEOS_E2E_CITATION_DOI: ${{ vars.EVIDENCEOS_E2E_CITATION_DOI }}
+      EVIDENCEOS_E2E_CITATION_TITLE: ${{ vars.EVIDENCEOS_E2E_CITATION_TITLE }}
       EVIDENCEOS_E2E_ORIGIN: ${{ vars.EVIDENCEOS_E2E_ORIGIN }}
       EVIDENCEOS_E2E_USER_A: ${{ secrets.EVIDENCEOS_E2E_USER_A }}
       EVIDENCEOS_E2E_PASSWORD_A: ${{ secrets.EVIDENCEOS_E2E_PASSWORD_A }}
@@ -43,6 +52,12 @@ jobs:
               exit 1
             fi
           done
+          if [[ "$EVIDENCEOS_E2E_CITATION_LIVE" == 1 ]]; then
+            if [[ -z "$EVIDENCEOS_E2E_CITATION_DOI" || -z "$EVIDENCEOS_E2E_CITATION_TITLE" ]]; then
+              echo "::error::Live citation acceptance needs a public DOI and exact Crossref title."
+              exit 1
+            fi
+          fi
           if [[ "$EVIDENCEOS_E2E_ORIGIN" != https://* ]]; then
             echo "::error::A trusted HTTPS staging origin is mandatory."
             exit 1
