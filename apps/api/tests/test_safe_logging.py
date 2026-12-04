@@ -2,6 +2,7 @@
 
 import json
 import logging
+import subprocess
 import sys
 from pathlib import Path
 from typing import Any
@@ -42,7 +43,7 @@ def test_diagnostic_drops_all_untrusted_fields(logger_name: str, component: str)
             sinfo=SECRET,
         )
     record.exc_text = SECRET
-    record.private_context = SECRET
+    record.__dict__["private_context"] = SECRET
     rendered = SafeDiagnosticFormatter().format(record)
     assert SECRET not in rendered
     assert json.loads(rendered) == {
@@ -86,3 +87,38 @@ def test_container_logging_config_routes_runtime_diagnostics_to_safe_formatter()
     assert "COPY logging.json ./logging.json" in dockerfile
     assert '"--log-config", "/app/logging.json"' in dockerfile
     assert '"--no-access-log"' in dockerfile
+
+
+def test_actual_logging_config_in_isolated_process() -> None:
+    root = Path(__file__).resolve().parents[1]
+    script = """
+import json
+import logging
+import logging.config
+import sys
+
+with open(sys.argv[1], encoding="utf-8") as source:
+    logging.config.dictConfig(json.load(source))
+secret = "synthetic-private-token-0123456789"
+logging.getLogger("httpx").info("GET https://example.invalid/?key=%s", secret)
+logging.getLogger("uvicorn.access").critical("GET /private/%s", secret)
+logging.getLogger("sqlalchemy.engine.Engine").warning("SQL parameter %s", secret)
+try:
+    raise RuntimeError(secret)
+except RuntimeError:
+    logging.getLogger("uvicorn.error").exception("ASGI exception: %s", secret)
+"""
+    result = subprocess.run(
+        [sys.executable, "-c", script, str(root / "logging.json")],
+        cwd=root,
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=15,
+    )
+    assert SECRET not in result.stdout + result.stderr
+    assert result.stdout == ""
+    assert [json.loads(line) for line in result.stderr.splitlines()] == [
+        {"event": "runtime.diagnostic", "component": "database", "level": "warning"},
+        {"event": "runtime.diagnostic", "component": "asgi_server", "level": "error"},
+    ]
