@@ -8,7 +8,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from evidenceos.domain.entities.academic import CitationAuthor
 from evidenceos.domain.entities.saved_citation import SavedCitation
-from evidenceos.domain.errors import InvalidResearchWorkspace, ProjectNotFound
+from evidenceos.domain.errors import (
+    CitationRevisionConflict,
+    InvalidResearchWorkspace,
+    ProjectNotFound,
+)
 from evidenceos.infrastructure.db.models import (
     ProjectRow,
     SavedCitationRevisionRow,
@@ -130,7 +134,7 @@ class PostgresSavedCitationRepository:
             raise ProjectNotFound("Citation not found in project")
         current = self._to_entity(row)
         if current != expected:
-            raise InvalidResearchWorkspace("Citation changed concurrently; reload before refresh")
+            raise CitationRevisionConflict("Citation changed concurrently; reload before refresh")
         updated = current.refreshed(candidate)
         if updated == current:
             return current
