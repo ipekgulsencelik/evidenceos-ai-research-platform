@@ -197,3 +197,5 @@ The persistent citation library includes a web metadata revision panel, explicit
 Optional live citation acceptance is available in the guarded OIDC disposable-staging workflow (separate public DOI/title configuration and explicit opt-in). See [OIDC staging acceptance](docs/oidc-real-provider-e2e.md); ordinary CI is not a live provider result.
 
 Academic providers use bounded streaming JSON transport with a configurable network deadline: Crossref 2 MiB, OpenAlex 4 MiB. See [OpenAlex response hardening](docs/openalex-response-hardening.md) and [Crossref response hardening](docs/crossref-response-hardening.md). Live-provider compatibility remains a separate acceptance gate.
+
+The Next.js backend gateway enforces bounded JSON consumption (16 MiB and 65,536 chunks). See [gateway response hardening](docs/gateway-response-hardening.md) for scope and deployment limits.
