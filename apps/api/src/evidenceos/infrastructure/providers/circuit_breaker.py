@@ -3,11 +3,8 @@
 import math
 from collections.abc import Awaitable, Callable
 from time import monotonic
-from typing import TypeVar
 
 from evidenceos.domain.errors import AcademicProviderCircuitOpen, AcademicProviderError
-
-T = TypeVar("T")
 
 
 class CircuitBreaker:
@@ -51,7 +48,7 @@ class CircuitBreaker:
             self._probing = True
         return self._epoch
 
-    async def execute(self, operation: Callable[[], Awaitable[T]]) -> T:
+    async def execute[T](self, operation: Callable[[], Awaitable[T]]) -> T:
         epoch = self._admit()
         try:
             result = await operation()
