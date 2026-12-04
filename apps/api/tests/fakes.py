@@ -120,7 +120,9 @@ class FakeMembershipRepository:
     def __init__(self, rows: dict[tuple[UUID, str], ProjectRole] | None = None) -> None:
         self.rows = rows if rows is not None else {}
 
-    async def role_for(self, project_id: UUID, principal_key: str) -> ProjectRole | None:
+    async def role_for(
+        self, project_id: UUID, principal_key: str, *, for_update: bool = False
+    ) -> ProjectRole | None:
         return self.rows.get((project_id, principal_key))
 
     async def upsert(self, membership: ProjectMembership) -> None:
