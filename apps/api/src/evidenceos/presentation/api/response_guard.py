@@ -16,9 +16,7 @@ class _ResponseRejected(Exception):
 
 
 class ResponseBodyGuard:
-    def __init__(
-        self, app: ASGIApp, *, max_bytes: int = MAX_HTTP_RESPONSE_BYTES
-    ) -> None:
+    def __init__(self, app: ASGIApp, *, max_bytes: int = MAX_HTTP_RESPONSE_BYTES) -> None:
         if type(max_bytes) is not int or not 1 <= max_bytes <= MAX_HTTP_RESPONSE_BYTES:
             raise ValueError("Invalid HTTP response ceiling")
         self.app = app
