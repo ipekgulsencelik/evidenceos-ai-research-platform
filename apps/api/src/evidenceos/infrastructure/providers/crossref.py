@@ -124,6 +124,11 @@ class CrossrefCitationAdapter:
                 article_number=_text(item.get("article-number"), 80) if reported_doi else None,
             )
         except (
-            httpx.HTTPError, ValueError, TypeError, KeyError, TimeoutError, RecursionError
+            httpx.HTTPError,
+            ValueError,
+            TypeError,
+            KeyError,
+            TimeoutError,
+            RecursionError,
         ) as exc:
             raise AcademicProviderError("Crossref lookup temporarily unavailable") from exc
