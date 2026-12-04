@@ -5,7 +5,7 @@ from datetime import UTC, datetime
 from uuid import UUID
 
 from evidenceos.domain.entities.academic import CitationAuthor, CitationCheck, CitationStatus
-from evidenceos.domain.errors import InvalidResearchWorkspace
+from evidenceos.domain.errors import CitationRevisionConflict, InvalidResearchWorkspace
 
 
 @dataclass(frozen=True, slots=True)
@@ -31,9 +31,9 @@ class SavedCitation:
         if replace(candidate, verified_at=self.verified_at, revision=self.revision) == self:
             return self
         if self.revision >= 20:
-            raise InvalidResearchWorkspace("Citation revision limit reached (20)")
+            raise CitationRevisionConflict("Citation revision limit reached (20)")
         if candidate.verified_at <= self.verified_at:
-            raise InvalidResearchWorkspace("Refresh verification must be newer")
+            raise CitationRevisionConflict("Refresh verification must be newer")
         return replace(candidate, revision=self.revision + 1)
 
     @classmethod
