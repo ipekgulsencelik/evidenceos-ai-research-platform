@@ -116,7 +116,6 @@ class PostgresSavedCitationRepository:
             revision=row.revision,
         )
 
-
     async def refresh(self, expected: SavedCitation, candidate: SavedCitation) -> SavedCitation:
         row = await self._session.scalar(
             select(SavedCitationRow)

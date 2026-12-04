@@ -1,5 +1,6 @@
 """Revalidate bibliographic identity on the server before any persistence."""
 
+import builtins
 from uuid import UUID
 
 from evidenceos.application.use_cases.academic import VerifyCitation
@@ -87,7 +88,9 @@ class ProjectCitationLibrary:
             if current is None:
                 raise ProjectNotFound("Citation not found in project")
             if current != expected:
-                raise InvalidResearchWorkspace("Citation changed concurrently; reload before refresh")
+                raise InvalidResearchWorkspace(
+                    "Citation changed concurrently; reload before refresh"
+                )
         candidate = await verify_snapshot(
             provider, expected.project_id, expected.doi, expected_title
         )
@@ -96,7 +99,8 @@ class ProjectCitationLibrary:
             await uow.commit()
             return refreshed
 
-    async def history(self, project_id: UUID, doi: str) -> list[SavedCitation]:
+    # `list` is a method of this class from here on; name the builtin type explicitly.
+    async def history(self, project_id: UUID, doi: str) -> builtins.list[SavedCitation]:
         normalized = normalize_doi(doi)
         async with self._factory() as uow:
             if await uow.saved_citations.get(project_id, normalized) is None:
