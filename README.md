@@ -201,3 +201,5 @@ Academic providers use bounded streaming JSON transport with a configurable netw
 The Next.js backend gateway enforces bounded JSON consumption (16 MiB and 65,536 chunks). See [gateway response hardening](docs/gateway-response-hardening.md) for scope and deployment limits.
 
 The default API container uses privacy-minimized runtime diagnostics with fixed component/severity fields and no raw messages or tracebacks. See [API observability](docs/api-observability-foundation.md) for scope and limitations.
+
+The FastAPI finite-response egress guard enforces a 16 MiB byte limit before forwarding response headers. See [API response hardening](docs/api-response-hardening.md) for allocation, streaming and mutation limitations.
