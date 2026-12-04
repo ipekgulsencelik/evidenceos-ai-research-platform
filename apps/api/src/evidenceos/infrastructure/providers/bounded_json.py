@@ -6,6 +6,7 @@ The byte limit applies to the actual stream even when length is absent or false.
 
 import asyncio
 import json
+from collections.abc import Mapping
 from typing import Any
 
 import httpx
@@ -15,7 +16,7 @@ async def read_bounded_json(
     client: httpx.AsyncClient,
     url: str,
     *,
-    params: dict[str, str | int] | None = None,
+    params: Mapping[str, str | int] | None = None,
     headers: dict[str, str] | None = None,
     max_bytes: int,
     deadline_seconds: float,
