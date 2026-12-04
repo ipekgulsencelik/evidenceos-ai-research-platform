@@ -8,6 +8,7 @@ export interface SavedCitation {
   publication_year: number | null;
   authors: CitationAuthor[];
   verified_at: string;
+  revision?: number;
   publication_type?: string | null;
   journal?: string | null;
   volume?: string | null;
@@ -61,6 +62,7 @@ export function isSavedCitation(value: unknown, projectId: string): value is Sav
     && validOptionalText(c.issue, 80)
     && validOptionalText(c.pages, 160)
     && validOptionalText(c.article_number, 80)
+    && (c.revision === undefined || validRevision(c.revision))
     && typeof c.verified_at === "string" && Number.isFinite(Date.parse(c.verified_at));
 }
 
@@ -73,4 +75,50 @@ export function filterSavedCitations(entries: readonly SavedCitation[], query: s
   const needle = query.trim().toLowerCase();
   return entries.filter(c => [c.title, c.doi, ...c.authors.map(a =>
     a.literal_name ?? [a.given_name, a.family_name].filter(Boolean).join(" "))].some(s => s.toLowerCase().includes(needle)));
+}
+
+
+export function validRevision(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 20;
+}
+
+export function validRevisionTimestamp(value: unknown): value is string {
+  return typeof value === "string" && value.length <= 40 &&
+    /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/.test(value) &&
+    Number.isFinite(Date.parse(value));
+}
+
+export type VersionedCitation = SavedCitation & { revision: number };
+export function isVersionedCitation(value: unknown, projectId: string): value is VersionedCitation {
+  return isSavedCitation(value, projectId) && validRevision(value.revision) &&
+    validRevisionTimestamp(value.verified_at);
+}
+
+export interface RefreshCitationRequest {
+  doi: string;
+  expected_title: string;
+  expected_revision: number;
+  expected_verified_at: string;
+}
+
+export function parseRefreshCitationRequest(value: unknown): RefreshCitationRequest | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const body = value as Record<string, unknown>;
+  if (Object.keys(body).length !== 4) return null;
+  const identity = parseSavedCitationRequest({ doi: body.doi, expected_title: body.expected_title });
+  if (!identity || !validRevision(body.expected_revision) || !validRevisionTimestamp(body.expected_verified_at)) return null;
+  // Preserve source microseconds exactly; Date would truncate to milliseconds.
+  return { ...identity, expected_revision: body.expected_revision, expected_verified_at: body.expected_verified_at };
+}
+
+export function isRefreshResponse(value: unknown, projectId: string, request: RefreshCitationRequest): value is VersionedCitation {
+  return isVersionedCitation(value, projectId) && value.doi === request.doi &&
+    ((value.revision === request.expected_revision && value.verified_at === request.expected_verified_at) ||
+      (value.revision === request.expected_revision + 1 && value.verified_at !== request.expected_verified_at));
+}
+
+export function isCitationHistory(value: unknown, projectId: string, doi: string): value is VersionedCitation[] {
+  return Array.isArray(value) && value.length <= 19 && value.every((entry, index) =>
+    isVersionedCitation(entry, projectId) && entry.doi === doi &&
+    entry.revision === value.length - index);
 }

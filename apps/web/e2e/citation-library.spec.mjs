@@ -7,7 +7,7 @@ const second = "22222222-2222-4222-8222-222222222222";
 const title = "Synthetic browser acceptance study";
 const doi = "10.1234/synthetic-acceptance";
 
-test("save, reload, project isolation, eight browser downloads and delete", async ({ page }) => {
+test("save, reload, revisions, project isolation, eight browser downloads and delete", async ({ page }) => {
   await page.goto("/");
   const library = page.getByRole("region", { name: "Persistent citation library" });
   const picker = library.getByLabel("Destination project");
@@ -33,6 +33,28 @@ test("save, reload, project isolation, eight browser downloads and delete", asyn
   await picker.selectOption(first);
   await expect(library.getByText("1 of 1 saved citations")).toBeVisible();
 
+  const revisions = library.getByRole("region", { name: "Metadata revisions for " + title });
+  await expect(revisions.getByText(/Current revision: 1/)).toBeVisible();
+  await revisions.getByRole("button", { name: "Manage metadata revisions" }).click();
+  await revisions.getByRole("button", { name: "Load revision history" }).click();
+  await expect(revisions.getByText("No archived revisions.")).toBeVisible();
+  await revisions.getByRole("button", { name: "Verify and refresh metadata" }).click();
+  await expect(library.getByText("Metadata refreshed. Previous revision archived.")).toBeVisible();
+  await expect(revisions.getByText(/Current revision: 2/)).toBeVisible();
+  await revisions.getByRole("button", { name: "Manage metadata revisions" }).click();
+  await revisions.getByRole("button", { name: "Load revision history" }).click();
+  await revisions.getByText("Revision 1 · 2026-01-01T00:00:00.123456Z", { exact: true }).click();
+  await expect(revisions.getByText("Previous: 12", { exact: true })).toBeVisible();
+  await expect(revisions.getByText("Current: 13", { exact: true })).toBeVisible();
+  await revisions.getByRole("button", { name: "Verify and refresh metadata" }).click();
+  await expect(library.getByText("No metadata change.")).toBeVisible();
+  const stale = await page.request.post("/api/projects/" + first + "/citations/refresh", {
+    data: { doi, expected_title: title, expected_revision: 1, expected_verified_at: "2026-01-01T00:00:00.123456Z" },
+  });
+  expect(stale.status()).toBe(409);
+  expect(stale.headers()["cache-control"]).toBe("no-store");
+  const isolated = await page.request.get("/api/projects/" + second + "/citations/history?" + new URLSearchParams({ doi }));
+  expect(isolated.status()).toBe(404);
   const panel = library.getByRole("region", { name: "Export saved citations" });
   await panel.getByRole("checkbox").check();
   for (const [format, extension] of [
