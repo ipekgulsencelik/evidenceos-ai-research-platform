@@ -59,3 +59,5 @@ Citation acceptance increment: synthetic browser workflow and all eight download
 Citation versioning foundation: migration 0008, immutable superseded snapshots, bounded 20-version retention, explicit strict verification, no-op refresh and stale-write rejection. Internal use cases only; protected refresh/history API, UI, audit integration and real-provider acceptance remain open.
 
 Citation revision API increment: WRITE + high-cost refresh, READ history, exact revision/timestamp preconditions, typed 409 conflicts, transaction-scoped membership recheck, audit decisions and API/PostgreSQL regressions. Web proxy, revision comparison UI and live provider acceptance remain outstanding.
+
+Citation revision web increment: guarded Next.js refresh/history gateway, exact timestamp preservation, explicit refresh form, on-demand archived field comparisons, conflict handling, and expanded synthetic Chromium acceptance. Real-provider OIDC/Crossref acceptance and independent Word/importer checks remain pending.
