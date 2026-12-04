@@ -84,7 +84,8 @@ def test_container_logging_config_routes_runtime_diagnostics_to_safe_formatter()
     for name in ("uvicorn", "uvicorn.error", "httpx", "httpcore", "sqlalchemy", "asyncpg", "redis"):
         assert config["loggers"][name]["handlers"] == ["safe"]
         assert not config["loggers"][name]["propagate"]
-    assert config["loggers"]["uvicorn.access"]["handlers"] == []
+    assert config["loggers"]["uvicorn.access"]["handlers"] == ["discard"]
+    assert config["handlers"]["discard"]["class"] == "logging.NullHandler"
     dockerfile = (root / "Dockerfile").read_text(encoding="utf-8")
     assert "COPY logging.json ./logging.json" in dockerfile
     assert '"--log-config", "/app/logging.json"' in dockerfile
