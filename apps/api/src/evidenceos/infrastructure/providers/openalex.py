@@ -7,8 +7,16 @@ from typing import Any
 import httpx
 
 from evidenceos.domain.entities.academic import AcademicAuthor, AcademicWork, normalize_doi
-from evidenceos.domain.errors import AcademicConfigurationError, AcademicProviderError, InvalidDoi
-from evidenceos.infrastructure.providers.bounded_json import read_bounded_json
+from evidenceos.domain.errors import (
+    AcademicConfigurationError,
+    AcademicProviderDataError,
+    AcademicProviderError,
+    InvalidDoi,
+)
+from evidenceos.infrastructure.providers.bounded_json import (
+    is_provider_health_failure,
+    read_bounded_json,
+)
 
 
 def _optional_text(value: object, limit: int) -> str | None:
@@ -76,9 +84,15 @@ class OpenAlexSearchAdapter:
                 for entry in payload["results"]
                 if isinstance(entry, dict) and (work := self._parse_work(entry)) is not None
             )
-        except (httpx.HTTPError, ValueError, TypeError, TimeoutError, RecursionError):
+        except (httpx.HTTPError, ValueError, TypeError, TimeoutError, RecursionError) as exc:
+            # Only provider-health failures may count towards the shared circuit.
+            error = (
+                AcademicProviderError
+                if is_provider_health_failure(exc)
+                else AcademicProviderDataError
+            )
             # HTTPX exceptions can contain the API key in the request URL.
-            raise AcademicProviderError("OpenAlex search temporarily unavailable") from None
+            raise error("OpenAlex search temporarily unavailable") from None
 
     @staticmethod
     def _parse_work(item: dict[str, Any]) -> AcademicWork | None:

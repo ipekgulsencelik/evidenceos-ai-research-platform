@@ -4,11 +4,20 @@ import math
 from collections.abc import Awaitable, Callable
 from time import monotonic
 
-from evidenceos.domain.errors import AcademicProviderCircuitOpen, AcademicProviderError
+from evidenceos.domain.errors import (
+    AcademicProviderCircuitOpen,
+    AcademicProviderDataError,
+    AcademicProviderError,
+)
 
 
 class CircuitBreaker:
-    """Consecutive completion failures, cooldown and one half-open probe.
+    """Consecutive provider-health failures, cooldown and one half-open probe.
+
+    Only ``AcademicProviderError`` that is not an ``AcademicProviderDataError``
+    counts as a failure. A data error means the provider answered, so it is
+    recorded like a success: a single user's unusable input can neither trip
+    the circuit for everyone nor strand a half-open probe.
 
     State transitions contain no await: a shared instance belongs to one event
     loop. Epochs prevent requests admitted before a trip from changing newer
@@ -48,10 +57,21 @@ class CircuitBreaker:
             self._probing = True
         return self._epoch
 
+    def _record_response(self, epoch: int) -> None:
+        if epoch == self._epoch:
+            self._failures = 0
+            if self._probing:
+                self._epoch += 1
+                self._open_until = None
+                self._probing = False
+
     async def execute[T](self, operation: Callable[[], Awaitable[T]]) -> T:
         epoch = self._admit()
         try:
             result = await operation()
+        except AcademicProviderDataError:
+            self._record_response(epoch)
+            raise
         except AcademicProviderError:
             if epoch == self._epoch:
                 self._failures += 1
@@ -65,10 +85,5 @@ class CircuitBreaker:
                 self._trip()
             raise
         else:
-            if epoch == self._epoch:
-                self._failures = 0
-                if self._probing:
-                    self._epoch += 1
-                    self._open_until = None
-                    self._probing = False
+            self._record_response(epoch)
             return result

@@ -11,6 +11,23 @@ from typing import Any
 
 import httpx
 
+# HTTP statuses that describe the provider's own availability or our credentials,
+# i.e. affect every request; any other non-2xx status is specific to the request.
+_PROVIDER_HEALTH_STATUSES = frozenset({401, 403, 408, 429})
+
+
+def is_provider_health_failure(error: BaseException) -> bool:
+    """True when an error says the provider is unavailable for everyone.
+
+    Counted: no timely HTTP response (transport errors, timeouts), 5xx,
+    429/408 and rejected credentials (401/403). Not counted: a well-framed
+    response that is unusable for this particular request.
+    """
+    if isinstance(error, httpx.HTTPStatusError):
+        status = error.response.status_code
+        return status >= 500 or status in _PROVIDER_HEALTH_STATUSES
+    return isinstance(error, (httpx.TransportError, TimeoutError))
+
 
 async def read_bounded_json(
     client: httpx.AsyncClient,

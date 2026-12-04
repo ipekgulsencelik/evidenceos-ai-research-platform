@@ -5,8 +5,11 @@ from urllib.parse import quote
 import httpx
 
 from evidenceos.domain.entities.academic import CitationAuthor, CitationMetadata, normalize_doi
-from evidenceos.domain.errors import AcademicProviderError
-from evidenceos.infrastructure.providers.bounded_json import read_bounded_json
+from evidenceos.domain.errors import AcademicProviderDataError, AcademicProviderError
+from evidenceos.infrastructure.providers.bounded_json import (
+    is_provider_health_failure,
+    read_bounded_json,
+)
 
 
 def _text(value: object, maximum: int = 500) -> str | None:
@@ -131,4 +134,10 @@ class CrossrefCitationAdapter:
             TimeoutError,
             RecursionError,
         ) as exc:
-            raise AcademicProviderError("Crossref lookup temporarily unavailable") from exc
+            # Only provider-health failures may count towards the shared circuit.
+            error = (
+                AcademicProviderError
+                if is_provider_health_failure(exc)
+                else AcademicProviderDataError
+            )
+            raise error("Crossref lookup temporarily unavailable") from exc
