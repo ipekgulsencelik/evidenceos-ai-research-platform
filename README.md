@@ -199,3 +199,5 @@ Optional live citation acceptance is available in the guarded OIDC disposable-st
 Academic providers use bounded streaming JSON transport with a configurable network deadline: Crossref 2 MiB, OpenAlex 4 MiB. See [OpenAlex response hardening](docs/openalex-response-hardening.md) and [Crossref response hardening](docs/crossref-response-hardening.md). Live-provider compatibility remains a separate acceptance gate.
 
 The Next.js backend gateway enforces bounded JSON consumption (16 MiB and 65,536 chunks). See [gateway response hardening](docs/gateway-response-hardening.md) for scope and deployment limits.
+
+The default API container uses privacy-minimized runtime diagnostics with fixed component/severity fields and no raw messages or tracebacks. See [API observability](docs/api-observability-foundation.md) for scope and limitations.
