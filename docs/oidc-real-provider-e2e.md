@@ -94,8 +94,9 @@ another Playwright version on top of it, which would re-resolve the locked tree.
    A copied encrypted cookie is rejected after logout, while the other
    authenticated user's independent browser session stays signed in.
 
-The suite uses only project metadata endpoints and never submits sensitive
-research papers to an LLM provider. The provider client must register the
+The base suite uses only project metadata endpoints. The optional live citation
+acceptance below sends a public DOI to the configured Crossref provider. Neither
+suite submits sensitive research papers to an LLM provider. The provider client must register the
 exact `EVIDENCEOS_WEB_ORIGIN/signed-out` Valid Post Logout Redirect URI.
 The acceptance flow follows the provider's optional confirmation/link and
 checks the EvidenceOS **Sign in again** page and its one-click reauthentication.
@@ -116,3 +117,44 @@ not other devices, linked identity providers, MFA, device session inventory,
 or concurrent ownership transfer. Provider-specific login selectors may require adaptation in the
 staging test; never weaken issuer, signature, audience or TLS validation
 to accommodate a provider.
+
+## Optional live citation acceptance (explicit opt-in)
+
+Deploy the merged citation revision API and web UI with real PostgreSQL, Redis,
+OIDC and Crossref configuration to the disposable staging environment above.
+Set the protected environment variables `EVIDENCEOS_E2E_CITATION_DOI` (canonical
+lowercase public DOI) and `EVIDENCEOS_E2E_CITATION_TITLE` (exact title from Crossref,
+1–500 characters, no surrounding whitespace). Do not use private unpublished
+research. Select both `confirm_disposable_staging` and `confirm_live_citation`
+in the manual GitHub Actions workflow. The citation extension is off by default;
+missing/invalid configuration fails before sign-in rather than silently skipping.
+
+For the already-configured disposable local OIDC stack, after installing locked
+web dependencies and Chromium, set these environment variables in PowerShell
+and run the existing launcher from the repository root:
+
+```powershell
+$env:EVIDENCEOS_E2E_CITATION_LIVE = "1"
+$env:EVIDENCEOS_E2E_CITATION_DOI = "<canonical-public-doi>"
+$env:EVIDENCEOS_E2E_CITATION_TITLE = "<exact-crossref-title>"
+python scripts/run_local_oidc_e2e.py
+Remove-Item Env:EVIDENCEOS_E2E_CITATION_LIVE
+Remove-Item Env:EVIDENCEOS_E2E_CITATION_DOI
+Remove-Item Env:EVIDENCEOS_E2E_CITATION_TITLE
+```
+
+The scenario creates a new disposable project, saves one public citation using
+the authenticated Next.js gateway, checks READ versus WRITE, CSRF and stale
+revision rejection, performs one explicit browser refresh, and checks the
+current snapshot against the archived history. It accepts either an unchanged
+live response (revision 1 and empty archive) or a genuine change (revision 2
+and exactly the original snapshot archived). It then revokes the viewer and
+checks both routes deny access before deleting the created citation. The base
+scenario leaves its disposable project in place; failures may leave synthetic
+test records. No automatic retry, metadata fabrication, LLM calls, screenshots
+or traces. Budget two intended Crossref lookups; denied/stale requests should
+be rejected before provider access by the API. This is not an externally
+measured provider-call count. Existing deterministic PostgreSQL and Chromium
+fixtures cover forced metadata changes and concurrency; live Crossref cannot
+be required to change on demand. Successful staging execution still depends on
+real provider configuration and is not certified by the ordinary CI syntax check.

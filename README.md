@@ -193,3 +193,5 @@ Citation library acceptance gate: actual Chromium downloads against a synthetic 
 Citation metadata revision API: protected refresh and history endpoints, explicit revision/timestamp preconditions, atomic archive, permission recheck and access-decision audit. Web proxy and UI integration are separate next steps; CI and real-provider acceptance required.
 
 The persistent citation library includes a web metadata revision panel, explicit refresh and archived field comparisons via the authenticated same-origin gateway. Revision conflicts require reload; current snapshots remain the source of exports. Live-provider and Word/importer acceptance are separate gates.
+
+Optional live citation acceptance is available in the guarded OIDC disposable-staging workflow (separate public DOI/title configuration and explicit opt-in). See [OIDC staging acceptance](docs/oidc-real-provider-e2e.md); ordinary CI is not a live provider result.

@@ -4,7 +4,7 @@ import { defineConfig } from "@playwright/test";
 export default defineConfig({
   testDir: "./e2e",
   testMatch: "oidc-provider.spec.mjs",
-  timeout: 180_000,
+  timeout: process.env.EVIDENCEOS_E2E_CITATION_LIVE === "1" ? 300_000 : 180_000,
   expect: { timeout: 15_000 },
   workers: 1,
   retries: 0,
