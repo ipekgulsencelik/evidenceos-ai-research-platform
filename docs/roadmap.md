@@ -81,3 +81,5 @@ Synthetic load measurement increment: finite OpenAlex ASGI scenarios at concurre
 Repeated resilience increment: deterministic saturation and recovery across 20 cycles in CI, optional bounded 200-cycle run, and Python allocation checkpoints. Extended soak evidence and representative network/container load remain required.
 
 Real HTTP benchmark increment: bounded Uvicorn loopback traffic in the built API image, authenticated normal load, deterministic burst rejection and independent Crossref access. Actual deployment-level network, storage and identity workloads remain open.
+
+Full-stack storage load increment: isolated Compose network, migrated disposable PostgreSQL, Redis admission quota, authenticated Next.js project create/list workload, and exact 429 propagation checks. OIDC and representative deployment-level workload remain open.
