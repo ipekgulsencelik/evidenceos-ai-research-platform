@@ -278,6 +278,14 @@ jobs:
           EVIDENCEOS_DRILL_CONFIRM=isolated-synthetic-only bash scripts/drill_disposable_postgres_backup.sh
       - name: Build Web image
         run: docker build -t evidenceos-web:ci apps/web
+      - name: Disposable full-stack storage and Redis quota load
+        run: |
+          project="evidenceos-load-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          compose=(docker compose --project-name "$project" -f compose.full-stack-load.yaml)
+          trap '"${compose[@]}" down --volumes --remove-orphans' EXIT
+          "${compose[@]}" config --quiet
+          timeout 120s "${compose[@]}" up -d --wait --wait-timeout 90 web
+          timeout 50s "${compose[@]}" run --rm --no-deps load
       - name: Verify local image identity and synthetic release preflight (no deployment)
         run: |
           python -m unittest discover -s scripts -p 'test_release_candidate_integrity.py' -v
