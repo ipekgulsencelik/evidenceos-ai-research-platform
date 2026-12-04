@@ -45,6 +45,8 @@ jobs:
         run: uv run mypy
       - name: Tests and coverage
         run: uv run pytest --cov=evidenceos --cov-report=term-missing --cov-fail-under=80
+      - name: Synthetic academic load baseline (no external network)
+        run: uv run pytest -s tests/test_academic_load.py
       - name: Synthetic populated response allocation profile (no external network)
         run: uv run pytest -s tests/test_academic_memory_profile.py
       - name: Atomic shared rate limits against disposable Redis
