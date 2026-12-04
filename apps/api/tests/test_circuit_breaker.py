@@ -4,7 +4,6 @@ import asyncio
 
 import httpx
 import pytest
-from fastapi.testclient import TestClient
 
 from evidenceos.domain.errors import (
     AcademicConfigurationError,
@@ -136,7 +135,8 @@ async def test_configuration_errors_do_not_trip_closed_circuit() -> None:
     assert await breaker.execute(success) == 42
 
 
-def test_independent_provider_circuits_and_api_retry_hint() -> None:
+@pytest.mark.asyncio
+async def test_independent_provider_circuits_and_api_retry_hint() -> None:
     app = create_app(
         Settings(
             app_env="test",
@@ -154,30 +154,25 @@ def test_independent_provider_circuits_and_api_retry_hint() -> None:
         calls["crossref"] += 1
         return httpx.Response(404)
 
-    with TestClient(app) as client:
-        # The async client is used only on the TestClient's own event loop.
-        original = app.state.http_client
-        mock = httpx.AsyncClient(transport=httpx.MockTransport(upstream))
+    async with (
+        httpx.AsyncClient(transport=httpx.MockTransport(upstream)) as mock,
+        httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://test"
+        ) as client,
+    ):
         app.state.http_client = mock
-
-        @app.on_event("shutdown")
-        async def close_mock() -> None:
-            await mock.aclose()
-
-        try:
-            for _ in range(3):
-                assert client.get("/api/v1/academic/works", params={"query": "study"}).status_code == 502
-            blocked = client.get("/api/v1/academic/works", params={"query": "study"})
-            assert blocked.status_code == 503
-            assert 1 <= int(blocked.headers["Retry-After"]) <= 30
-            assert blocked.headers["Cache-Control"] == "no-store"
-            assert blocked.headers["X-Request-ID"]
-            for _ in range(4):
-                result = client.post(
-                    "/api/v1/academic/citations/verify", json={"doi": "10.1000/example"}
-                )
-                assert result.status_code == 200
-                assert result.json()["status"] == "not_found_in_crossref"
-            assert calls == {"openalex": 3, "crossref": 4}
-        finally:
-            app.state.http_client = original
+        for _ in range(3):
+            failure = await client.get("/api/v1/academic/works", params={"query": "study"})
+            assert failure.status_code == 502
+        blocked = await client.get("/api/v1/academic/works", params={"query": "study"})
+        assert blocked.status_code == 503
+        assert 1 <= int(blocked.headers["Retry-After"]) <= 30
+        assert blocked.headers["Cache-Control"] == "no-store"
+        assert blocked.headers["X-Request-ID"]
+        for _ in range(4):
+            result = await client.post(
+                "/api/v1/academic/citations/verify", json={"doi": "10.1000/example"}
+            )
+            assert result.status_code == 200
+            assert result.json()["status"] == "not_found_in_crossref"
+        assert calls == {"openalex": 3, "crossref": 4}
