@@ -63,3 +63,5 @@ Citation revision API increment: WRITE + high-cost refresh, READ history, exact 
 Citation revision web increment: guarded Next.js refresh/history gateway, exact timestamp preservation, explicit refresh form, on-demand archived field comparisons, conflict handling, and expanded synthetic Chromium acceptance. Real-provider OIDC/Crossref acceptance and independent Word/importer checks remain pending.
 
 Citation production-hardening increment: gated optional OIDC/Crossref browser acceptance with public DOI, explicit staging confirmation, RBAC/CSRF/stale revision checks, refresh/archive consistency and scoped cleanup. Actual staging execution remains required; no production approval implied.
+
+Academic search hardening increment: shared bounded OpenAlex transport, result and metadata work limits, canonical work links and deterministic failure tests. No change to domain provider interfaces; live acceptance and measured load tests remain pending.
