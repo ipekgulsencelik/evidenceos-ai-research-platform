@@ -56,4 +56,7 @@ async def read_bounded_json(
                     if len(chunk) > max_bytes - len(body):
                         raise ValueError("Provider response exceeds byte budget")
                     body.extend(chunk)
-            return json.loads(body)
+            payload = json.loads(body)
+            if payload is None:
+                raise ValueError("Unexpected null provider payload")
+            return payload
