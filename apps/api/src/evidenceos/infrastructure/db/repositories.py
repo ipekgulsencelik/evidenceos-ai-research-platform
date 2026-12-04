@@ -104,8 +104,15 @@ class SqlAlchemyMembershipRepository:
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
 
-    async def role_for(self, project_id: UUID, principal_key: str) -> ProjectRole | None:
-        row = await self._session.get(ProjectMembershipRow, (project_id, principal_key))
+    async def role_for(
+        self, project_id: UUID, principal_key: str, *, for_update: bool = False
+    ) -> ProjectRole | None:
+        row = await self._session.get(
+            ProjectMembershipRow,
+            (project_id, principal_key),
+            with_for_update=for_update,
+            populate_existing=for_update,
+        )
         return ProjectRole(row.role) if row is not None else None
 
     async def upsert(self, membership: ProjectMembership) -> None:
