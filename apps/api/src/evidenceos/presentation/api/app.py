@@ -40,6 +40,7 @@ from evidenceos.presentation.api.access import assert_project_routes_authorized
 from evidenceos.presentation.api.body_guard import RequestBodyGuard
 from evidenceos.presentation.api.observability import observe_completion, route_group
 from evidenceos.presentation.api.rate_limits import enforce_research_rate_limit
+from evidenceos.presentation.api.response_guard import ResponseBodyGuard
 from evidenceos.presentation.api.routes.academic import router as academic_router
 from evidenceos.presentation.api.routes.access import identity_router
 from evidenceos.presentation.api.routes.access import router as access_router
@@ -125,8 +126,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.rate_limiter = RedisApiRateLimiter(
             config.rate_limit_redis_url or "", config.rate_limit_redis_password or ""
         )
-    # RequestIdMiddleware remains outermost among these two, so 400/413
-    # rejections receive privacy-minimal request IDs and metrics as well.
+    # RequestIdMiddleware observes request and response guard rejections.
+    app.add_middleware(ResponseBodyGuard)
     app.add_middleware(RequestBodyGuard)
     app.add_middleware(RequestIdMiddleware)
     if config.cors_origins:
