@@ -265,6 +265,7 @@ test("real IdP PKCE, two users, RBAC, CSRF, logout and stolen-cookie replay", as
         headers: { Origin: origin },
       })).status()).toBe(204);
       expect((await ownerContext.request.get(citation.historyUrl)).status()).toBe(404);
+      console.log("Live citation acceptance: refresh, history, RBAC, CSRF, conflict and cleanup passed.");
     }
 
     // Browser logout must revoke the Redis allowlist entry, not just clear
