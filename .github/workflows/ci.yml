@@ -256,6 +256,18 @@ jobs:
             -e EVIDENCEOS_RATE_LIMIT_ENABLED=false \
             --mount "type=bind,src=${GITHUB_WORKSPACE}/apps/api/benchmarks/container_resource_profile.py,dst=/profile.py,readonly" \
             --entrypoint /app/.venv/bin/python evidenceos-api:ci /profile.py
+      - name: Real HTTP loopback load against built API image (synthetic providers)
+        run: |
+          trap 'docker rm -f evidenceos-api-http-load >/dev/null 2>&1 || true' EXIT
+          timeout 90s docker run --rm --name evidenceos-api-http-load \
+            --network none --read-only --cap-drop ALL --security-opt no-new-privileges \
+            --memory 256m --memory-swap 256m --cpu-period 100000 --cpu-quota 100000 \
+            --pids-limit 64 --tmpfs /tmp:rw,noexec,nosuid,size=16m \
+            -e EVIDENCEOS_APP_ENV=test -e EVIDENCEOS_SECURITY_MODE=local \
+            -e EVIDENCEOS_DATABASE_URL=postgresql+asyncpg://fixture:fixture@localhost:5432/unused \
+            -e EVIDENCEOS_RATE_LIMIT_ENABLED=false \
+            --mount "type=bind,src=${GITHUB_WORKSPACE}/apps/api/benchmarks/loopback_http_load.py,dst=/profile.py,readonly" \
+            --entrypoint /app/.venv/bin/python evidenceos-api:ci /profile.py
       - name: Verify synthetic encrypted backup and separate PostgreSQL restore
         run: |
           bash -n scripts/drill_disposable_postgres_backup.sh
