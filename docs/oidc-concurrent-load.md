@@ -34,8 +34,11 @@ try {
 ```
 
 Each distinct identity performs four waves of eight parallel authenticated
-GET requests. After A is saturated, B must still receive a successful
-response before B's own burst. All measured responses must be 200 or
+GET requests. Each identity signs in immediately before its own burst, so
+its fixed 60-second quota window opens just before it is measured and the
+other identity's sign-in time cannot push a window boundary into a burst.
+B signs in while A is saturated; B's identity read and a further read must
+still succeed before B's own burst. All measured responses must be 200 or
 429, with positive Retry-After at most 60 seconds on 429 and no-store.
 The test confirms a local Redis session revocation for both accounts
 on successful execution, and closes both browser contexts even on failure.

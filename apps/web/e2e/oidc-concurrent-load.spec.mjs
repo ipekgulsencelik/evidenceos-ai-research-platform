@@ -80,6 +80,15 @@ async function burst(context) {
   };
 }
 
+async function statusOf(context, url) {
+  const response = await context.request.get(url, { timeout: 10000, failOnStatusCode: false });
+  try {
+    return response.status();
+  } finally {
+    await response.dispose();
+  }
+}
+
 async function revokeLocalSession(context) {
   const response = await context.request.post(origin + "/auth/logout", {
     headers: { Origin: origin, "X-EvidenceOS-Logout": "1" }, timeout: 10000,
@@ -89,7 +98,7 @@ async function revokeLocalSession(context) {
   } finally {
     await response.dispose();
   }
-  expect((await context.request.get(origin + "/api/identity")).status()).toBe(401);
+  expect(await statusOf(context, origin + "/api/identity")).toBe(401);
 }
 
 test("two genuine OIDC sessions isolate concurrent Redis quotas", async ({ browser }) => {
@@ -104,12 +113,16 @@ test("two genuine OIDC sessions isolate concurrent Redis quotas", async ({ brows
   const a = await browser.newContext();
   const b = await browser.newContext();
   try {
-    expect((await a.request.get(origin + "/api/projects")).status()).toBe(401);
-    const keyB = await authenticate(b, userB, passB);
+    expect(await statusOf(a, origin + "/api/projects")).toBe(401);
+    // Each identity's fixed 60 s quota window opens at its own sign-in, so sign
+    // in immediately before that identity's burst: a slow sign-in of the other
+    // identity can then never move a window boundary into a measured burst.
     const keyA = await authenticate(a, userA, passA);
-    expect(keyA !== keyB).toBe(true);
     const resultA = await burst(a);
-    // Saturating A must not consume B's independent principal quota.
+    // B signs in (its identity read must succeed) while A's quota is saturated:
+    // saturating A must not consume B's independent principal quota.
+    const keyB = await authenticate(b, userB, passB);
+    expect(keyA !== keyB).toBe(true);
     expect((await read(b)).status).toBe(200);
     const resultB = await burst(b);
     await revokeLocalSession(a);
