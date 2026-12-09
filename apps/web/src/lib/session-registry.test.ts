@@ -7,6 +7,7 @@ import { fakeStorage, sessionRecord } from "./session-test-support.ts";
 import {
   createSessionId, RedisSessionRegistry, sessionReconnectDelay, sessionReconnectStrategy,
   sessionRefreshLockKey, sessionRegistryConfigured, sessionRegistryKey, sessionTtl,
+  startBrowserSession,
 } from "./session-registry.ts";
 
 type Store = ConstructorParameters<typeof RedisSessionRegistry>[0];
@@ -39,7 +40,7 @@ test("registration is single-use, tokens are encrypted at rest, revocation is ce
   const stored = data.get(sessionRegistryKey(sid)) ?? "";
   assert.ok(!stored.includes(record.accessToken) && !stored.includes(record.refreshToken ?? ""));
   await assert.rejects(registry.register(sid, record, 120), /collision/);
-  assert.equal(await registry.acquireRefreshLock(sid), true);
+  assert.ok(await registry.acquireRefreshLock(sid));
   await registry.revoke(sid);
   assert.equal(await registry.isActive(sid), false);
   assert.equal(data.size, 0, "revocation also drops the refresh lock");
@@ -83,10 +84,44 @@ test("activity slides the idle timeout but never past the absolute expiry", asyn
 test("only one refresh lock holder at a time", async () => {
   const { registry } = fakeStorage();
   const sid = createSessionId();
-  assert.equal(await registry.acquireRefreshLock(sid), true);
-  assert.equal(await registry.acquireRefreshLock(sid), false);
-  await registry.releaseRefreshLock(sid);
-  assert.equal(await registry.acquireRefreshLock(sid), true);
+  const owner = await registry.acquireRefreshLock(sid);
+  assert.match(owner ?? "", /^[a-f0-9]{32}$/);
+  assert.equal(await registry.acquireRefreshLock(sid), null);
+  await registry.releaseRefreshLock(sid, owner!);
+  assert.ok(await registry.acquireRefreshLock(sid));
+});
+
+test("a holder whose lock expired cannot release a lock acquired since", async () => {
+  const { data, registry } = fakeStorage();
+  const sid = createSessionId();
+  const stale = await registry.acquireRefreshLock(sid);
+  data.delete(sessionRefreshLockKey(sid)); // the 15 s PX expiry elapses
+  const current = await registry.acquireRefreshLock(sid);
+  assert.ok(stale && current && stale !== current);
+  await registry.releaseRefreshLock(sid, stale); // the slow holder's finally block
+  assert.equal(data.get(sessionRefreshLockKey(sid)), current, "newer lock survives");
+  assert.equal(await registry.acquireRefreshLock(sid), null, "no third refresher");
+  await registry.releaseRefreshLock(sid, current);
+  assert.equal(data.has(sessionRefreshLockKey(sid)), false);
+});
+
+test("signing in again revokes the browser's previous server session", async () => {
+  configureKey();
+  const { registry } = fakeStorage();
+  const first = await startBrowserSession(registry, sessionRecord(), 120);
+  assert.equal(await registry.isActive(first), true);
+  const second = await startBrowserSession(registry, sessionRecord(), 120, first);
+  assert.notEqual(second, first);
+  assert.equal(await registry.isActive(second), true);
+  assert.equal(await registry.isActive(first), false, "a copied old cookie stops working");
+
+  // Revocation is best effort and only after the new record exists.
+  const failing = {
+    register: registry.register.bind(registry),
+    revoke: async () => { throw new Error("redis hiccup"); },
+  };
+  const third = await startBrowserSession(failing, sessionRecord(), 120, second);
+  assert.equal(await registry.isActive(third), true);
 });
 
 test("invalid TTL, corrupt records and storage outages never allow a session", async () => {

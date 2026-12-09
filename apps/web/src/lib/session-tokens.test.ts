@@ -138,7 +138,7 @@ test("unknown or revoked sessions are rejected before any refresh", async () => 
 test("a stuck concurrent refresh falls back to a valid token, else 503", async () => {
   const s = setup();
   await s.start();
-  assert.equal(await s.registry.acquireRefreshLock(s.sid), true); // held elsewhere
+  assert.ok(await s.registry.acquireRefreshLock(s.sid)); // held elsewhere
   assert.equal(await activeAccessToken(s.sid, s.deps), "access-1");
 
   const late = setup({ accessExpiresAt: NOW - 1 });

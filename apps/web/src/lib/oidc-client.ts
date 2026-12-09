@@ -91,6 +91,13 @@ export function browserOidcSettings(): BrowserOidcSettings | null {
   }
 }
 
+/** Per-request timeout for every identity-provider call made through the
+ * discovered configuration (discovery, code exchange, refresh). openid-client
+ * takes this value in SECONDS. It must stay well below the 15 s refresh lock
+ * (`REFRESH_LOCK_MILLISECONDS`): one refresh is discovery plus one grant.
+ */
+export const OIDC_HTTP_TIMEOUT_SECONDS = 5;
+
 export async function discoverProvider(settings: BrowserOidcSettings): Promise<oidc.Configuration> {
   // The provider SDK checks issuer identity and PKCE/ID token correctness.
   return oidc.discovery(
@@ -98,7 +105,7 @@ export async function discoverProvider(settings: BrowserOidcSettings): Promise<o
     settings.clientId,
     settings.clientSecret,
     oidc.ClientSecretPost(settings.clientSecret),
-    { timeout: 5000 },
+    { timeout: OIDC_HTTP_TIMEOUT_SECONDS },
   );
 }
 

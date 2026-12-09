@@ -38,8 +38,11 @@ test("Redis shares live session decisions across replicas and revokes immediatel
     const refreshing = createSessionId();
     try {
       await owner.register(refreshing, sessionRecord(), 90);
-      assert.equal(await owner.acquireRefreshLock(refreshing), true);
-      assert.equal(await replica.acquireRefreshLock(refreshing), false);
+      const lockOwner = await owner.acquireRefreshLock(refreshing);
+      assert.ok(lockOwner);
+      assert.equal(await replica.acquireRefreshLock(refreshing), null);
+      await replica.releaseRefreshLock(refreshing, "not-the-owner");
+      assert.equal(await replica.acquireRefreshLock(refreshing), null, "only the owner releases");
       const rotated = sessionRecord({ accessToken: "rotated-access-token" });
       assert.equal(await owner.replace(refreshing, rotated, 90), true);
       assert.equal((await replica.load(refreshing))?.accessToken, "rotated-access-token");
@@ -47,7 +50,7 @@ test("Redis shares live session decisions across replicas and revokes immediatel
       assert.ok((await second.ttl(sessionRegistryKey(refreshing))) > 90);
       await replica.revoke(refreshing);
       assert.equal(await owner.replace(refreshing, rotated, 90), false);
-      assert.equal(await owner.acquireRefreshLock(refreshing), true, "revoke drops the lock");
+      assert.ok(await owner.acquireRefreshLock(refreshing), "revoke drops the lock");
     } finally {
       await owner.revoke(refreshing);
     }
