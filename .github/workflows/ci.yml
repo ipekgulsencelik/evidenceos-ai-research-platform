@@ -248,6 +248,22 @@ jobs:
           fi
       - name: Build API image
         run: docker build -t evidenceos-api:ci apps/api
+      - name: API runtime user cannot modify installed code
+        run: |
+          docker run --rm --network none \
+            -e EVIDENCEOS_APP_ENV=test -e EVIDENCEOS_SECURITY_MODE=local \
+            -e EVIDENCEOS_DATABASE_URL=postgresql+asyncpg://fixture:fixture@localhost:5432/unused \
+            -e EVIDENCEOS_RATE_LIMIT_ENABLED=false \
+            --entrypoint sh evidenceos-api:ci -c '
+            set -e
+            test "$(id -un)" = appuser
+            for path in /app /app/src /app/.venv /app/.venv/bin /app/migrations; do
+              if [ -w "$path" ]; then echo "$path is writable by the runtime user" >&2; exit 1; fi
+            done
+            if find /app -writable -print -quit | grep -q .; then
+              echo "a file under /app is writable by the runtime user" >&2; exit 1
+            fi
+            /app/.venv/bin/python -c "import evidenceos.presentation.api.app"'
       - name: Profile built API image within isolated resource limits
         run: |
           trap 'docker rm -f evidenceos-api-profile >/dev/null 2>&1 || true' EXIT
