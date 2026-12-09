@@ -14,9 +14,11 @@ COPY src ./src
 COPY migrations ./migrations
 COPY alembic.ini ./alembic.ini
 COPY logging.json ./logging.json
+# Code and virtualenv stay root-owned and read-only for the runtime user: the
+# API never writes under /app, so it cannot modify its own installed code.
 RUN uv sync --locked --no-dev --no-editable && \
     useradd --uid 10001 --create-home appuser && \
-    chown -R appuser:appuser /app
+    chmod -R a+rX,go-w /app
 USER appuser
 EXPOSE 8000
 CMD ["/app/.venv/bin/uvicorn", "evidenceos.presentation.api.app:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1", "--log-config", "/app/logging.json"]

@@ -35,14 +35,17 @@ jobs:
       EVIDENCEOS_E2E_CITATION_DOI: ${{ vars.EVIDENCEOS_E2E_CITATION_DOI }}
       EVIDENCEOS_E2E_CITATION_TITLE: ${{ vars.EVIDENCEOS_E2E_CITATION_TITLE }}
       EVIDENCEOS_E2E_ORIGIN: ${{ vars.EVIDENCEOS_E2E_ORIGIN }}
-      EVIDENCEOS_E2E_USER_A: ${{ secrets.EVIDENCEOS_E2E_USER_A }}
-      EVIDENCEOS_E2E_PASSWORD_A: ${{ secrets.EVIDENCEOS_E2E_PASSWORD_A }}
-      EVIDENCEOS_E2E_USER_B: ${{ secrets.EVIDENCEOS_E2E_USER_B }}
-      EVIDENCEOS_E2E_PASSWORD_B: ${{ secrets.EVIDENCEOS_E2E_PASSWORD_B }}
+    # Test-account secrets are set only on the steps that need them (below), so
+    # dependency install scripts and the browser installer never see them.
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Check disposable staging is explicitly configured
         shell: bash
+        env:
+          EVIDENCEOS_E2E_USER_A: ${{ secrets.EVIDENCEOS_E2E_USER_A }}
+          EVIDENCEOS_E2E_PASSWORD_A: ${{ secrets.EVIDENCEOS_E2E_PASSWORD_A }}
+          EVIDENCEOS_E2E_USER_B: ${{ secrets.EVIDENCEOS_E2E_USER_B }}
+          EVIDENCEOS_E2E_PASSWORD_B: ${{ secrets.EVIDENCEOS_E2E_PASSWORD_B }}
         run: |
           set -euo pipefail
           for name in EVIDENCEOS_E2E_ORIGIN EVIDENCEOS_E2E_USER_A \
@@ -73,4 +76,9 @@ jobs:
       - name: Install Chromium with dependencies
         run: npx playwright install --with-deps chromium
       - name: Verify OIDC flow with two real provider accounts
+        env:
+          EVIDENCEOS_E2E_USER_A: ${{ secrets.EVIDENCEOS_E2E_USER_A }}
+          EVIDENCEOS_E2E_PASSWORD_A: ${{ secrets.EVIDENCEOS_E2E_PASSWORD_A }}
+          EVIDENCEOS_E2E_USER_B: ${{ secrets.EVIDENCEOS_E2E_USER_B }}
+          EVIDENCEOS_E2E_PASSWORD_B: ${{ secrets.EVIDENCEOS_E2E_PASSWORD_B }}
         run: npx playwright test --config playwright.staging.config.mjs
