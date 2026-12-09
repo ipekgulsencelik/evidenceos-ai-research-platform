@@ -59,7 +59,10 @@ docker compose up --build -d
 Then visit your exact `EVIDENCEOS_WEB_ORIGIN`; unauthenticated users are
 redirected to `/signin`. Clicking **Sign in securely** initiates provider
 authentication. `/auth/callback` exchanges the code, creates a server-encrypted
-short-lived session, then redirects back to the workspace. The header contains
+short-lived session, then redirects back to the workspace. Signing in again
+from a browser that already has a session revokes the previous server-side
+session record (best effort; a failed revoke never blocks the new sign-in),
+so it does not linger until its idle timeout. The header contains
 a POST-only **Sign out** action. Local and service-token modes remain intact.
 
 ## Security properties
@@ -96,6 +99,12 @@ a POST-only **Sign out** action. Local and service-token modes remain intact.
   secret authenticated). A Redis lock (15 s) ensures **one replica** redeems a
   given refresh token; concurrent requests wait for and reuse the result, so
   providers with refresh-token rotation and reuse detection are supported.
+  The lock holds a random owner token and is released with an atomic
+  compare-and-delete, so a holder whose lock already expired cannot release a
+  lock another request has taken since. Every provider HTTP call (discovery,
+  code exchange, refresh) times out after 5 seconds
+  (`OIDC_HTTP_TIMEOUT_SECONDS`; `openid-client` reads this value in
+  **seconds**), well inside the lock, and a test keeps it there.
   Rotated refresh tokens replace the stored one.
 - `invalid_grant` (refresh token revoked, expired or reused at the IdP) ends
   the session centrally (401, sign in again). If the IdP is unreachable, a

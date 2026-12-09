@@ -8,7 +8,10 @@ The project already builds `evidenceos-api:ci` and `evidenceos-web:ci`
 locally in Docker CI. The new build-time gate checks that those **actual
 locally built images** are configured to run as non-root users, expose only
 their expected API/web port, contain a non-empty command and have no
-obvious credential-bearing environment variable names. Image IDs must
+obvious credential-bearing environment variable names. A separate Docker CI
+step checks that the API image runs as `appuser` and that nothing under
+`/app` (code, migrations, virtualenv) is writable by that user, so the API
+process cannot modify its own installed code. Image IDs must
 match the local content-addressed `sha256:<64-hex>` format. The check
 does not print image environment values, credentials or Docker diagnostic
 output and will reject an unavailable Docker daemon.
