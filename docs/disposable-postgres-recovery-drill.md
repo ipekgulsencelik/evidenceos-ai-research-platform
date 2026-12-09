@@ -15,8 +15,12 @@ RPO/RTO exercise. Reference: [Issue #38](https://github.com/ipekgulsencelik/evid
    credentials on a new **internal** Docker bridge network. **No host ports,
    bind mounts or persistent Docker volumes** are used.
 3. Runs the repository's actual Alembic migrations in the **source** instance
-   and inserts fixed synthetic projects, owner/viewer memberships and
-   allow/deny audit events (two records per table).
+   and loads [`scripts/backup_drill/synthetic_fixtures.sql`](../scripts/backup_drill/synthetic_fixtures.sql):
+   fixed, invented rows for **every** application table (projects,
+   memberships, audit events, literature entries, reviewer and quality
+   revisions, library metadata, saved citations and citation revisions),
+   including JSON, NULLs, multi-line and non-ASCII text. A source table
+   without rows stops the drill, because it would be verified vacuously.
 4. Streams `pg_dump -Fc --no-owner --no-acl` into a **symmetric,
    integrity-protected GnuPG OpenPGP AES-256 encrypted file**, with a
    newly generated ephemeral passphrase. The encrypted archive is kept
@@ -25,10 +29,18 @@ RPO/RTO exercise. Reference: [Issue #38](https://github.com/ipekgulsencelik/evid
    fails. Decrypts the original to a temporary **synthetic plaintext**
    custom-format archive, then restores into a **different empty target
    instance** using `pg_restore --exit-on-error --no-owner --no-acl`.
-6. Validates project/membership/audit counts and content fingerprints,
-   verifies restored Alembic revision, and confirms the source database
-   remains unchanged. Emits only status and illustrative timings.
-7. On success or failure, removes both throwaway containers, their network
+6. Compares a schema-wide **integrity manifest**
+   ([`integrity_manifest.sql`](../scripts/backup_drill/integrity_manifest.sql),
+   read-only) of source and target: per-table row count and an md5 over all
+   rows, constraint and index fingerprints, and zero unvalidated
+   constraints. Verifies the restored Alembic revision and that the source
+   manifest is unchanged. On mismatch only the differing table or
+   fingerprint *name* is printed, never row data.
+7. Failure-case checks on the **restored target only**: a changed value
+   with unchanged row counts and a deleted row must each change the
+   manifest, and restored CHECK, FOREIGN KEY and PRIMARY KEY constraints
+   must reject invalid writes. Emits only status and illustrative timings.
+8. On success or failure, removes both throwaway containers, their network
    and the private temporary directory.
 
 All generated credentials, archive bytes, SQL rows and passphrases stay
@@ -37,6 +49,22 @@ temporary decrypted file contains **only synthetic fixtures** and is never
 designed for real/regulated datasets. There are no commands targeting
 `compose.yaml`, `compose.oidc-staging.yaml` or an existing deployment.
 A green CI step demonstrates **only this isolated recovery exercise**.
+
+### Integrity manifest design notes
+
+- Constraints are fingerprinted **structurally** (name, type, columns,
+  referenced table and columns, referential actions, deferrability), not by
+  `pg_get_constraintdef` text. PostgreSQL 16 re-deparses equivalent
+  `varchar IN (...)` CHECK expressions differently after dump and restore,
+  so a text fingerprint fails on a correct restore. Enforcement is proven
+  by the rejected-write checks instead.
+- Rows are hashed as `row::text` sorted, so the comparison is independent
+  of physical row order and covers every column, including JSON and NULLs.
+- [`scripts/test_backup_drill_contract.py`](../scripts/test_backup_drill_contract.py)
+  runs offline in the quality job: every table created by an Alembic
+  migration must have fixture rows, fixtures must be deterministic, the
+  manifest must contain only `SELECT` statements, and the drill must keep
+  its CI-only gates and mutate only the restored target.
 
 ## CI execution
 
@@ -56,8 +84,9 @@ the intended CI-only safety boundary.
 On success, the report includes:
 
 ```text
-DISPOSABLE_RECOVERY_DRILL_PASS projects=2 memberships=2 audit_events=2
+DISPOSABLE_RECOVERY_DRILL_PASS tables=10 rows=21 migration_matched=true
 Encrypted_archive=OpenPGP_AES256 tamper_rejected=true source_unchanged=true
+Integrity_manifest=row_counts+content_md5+constraints+indexes modified_value_detected=true missing_row_detected=true constraints_enforced=true
 Sample_restore_seconds=<number> sample_snapshot_age_seconds=<number>
 ```
 
@@ -83,9 +112,10 @@ incident-recovery duration, including operations and upstream dependencies.
 - Exercise a **production-like, entirely separate** restore into a
   dedicated non-production environment using realistic schema size,
   permissions, migration history and service startup checks.
-- Validate checksum and record consistency beyond three synthetic tables,
-  external object storage, project isolation/RBAC and dependent service
-  state (including session Redis and the IdP).
+- Validate record consistency at realistic size (the manifest's per-table
+  md5 is suitable for a synthetic drill, not for large tables), external
+  object storage, project isolation/RBAC through the running API and
+  dependent service state (including session Redis and the IdP).
 - Publish an incident recovery/rollback runbook, backup owner/escalation,
   alert thresholds and objective RPO/RTO targets before pilot approval.
 

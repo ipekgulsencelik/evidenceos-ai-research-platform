@@ -109,6 +109,20 @@ systems and attach private evidence to a change/release record.
 - Versioned schema, application and identity-provider health checks
 - External security/data governance approval before handling sensitive data
 
+## Issue #38 acceptance status
+
+What the repository demonstrates today, and what only a deployed,
+independently reviewed environment can demonstrate.
+
+| Acceptance criterion | In-repository evidence | Still required outside the repository |
+| --- | --- | --- |
+| Deterministic, syntax-checked commands with environment safety checks | [Drill](../scripts/drill_disposable_postgres_backup.sh): CI-only opt-in, refuses external DSNs, internal network, no ports/volumes; `bash -n` and a refusal test in CI | Provider-specific backup/restore automation reviewed for the chosen platform |
+| Restore into a separate, new database; source never modified | New empty target container; source manifest re-checked after restore; mutations only on the target (contract-tested) | Same property for a managed instance in a separate account/project |
+| Encryption and retention documented, no secrets in logs | OpenPGP AES-256 archive with tamper rejection; ephemeral secrets; output is counts, hashes and fingerprint names only; this proposal and the [policy contract](../scripts/backup_policy_contract.py) | Managed KMS, immutable off-host retention, key-recovery drill |
+| Restored integrity verified against synthetic fixtures | Every migrated table seeded; schema-wide manifest (rows, content md5, constraints, indexes); constraint enforcement probes; fixture coverage contract test | Realistic dataset size; API-level RBAC and project isolation smoke tests on the restored target |
+| Measured RPO/RTO evidence and failure-case tests | Sample restore time and snapshot age (illustrative only); tampered archive, changed value, missing row and constraint failure cases; [evidence gate](backup-recovery-evidence-gate.md) and [alert decision](backup-recovery-alert-decision.md) for observations | Measured end-to-end RTO and recovery-point age against owner-approved targets on staging |
+| Production still gated by separate approval | `deployment_authorized: false` in the [provider decision](production-provider-decision.md); template policy is intentionally invalid | Security/ops sign-off recorded in the private change system |
+
 For the CI-only proof of concept see
 [disposable Postgres recovery drill](disposable-postgres-recovery-drill.md).
 For the procedure see [backup and recovery runbook](backup-recovery-runbook.md).
