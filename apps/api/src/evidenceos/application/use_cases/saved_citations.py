@@ -5,13 +5,9 @@ from datetime import datetime
 from uuid import UUID
 
 from evidenceos.application.use_cases.academic import VerifyCitation
+from evidenceos.application.use_cases.access import recheck_project_access
 from evidenceos.domain.entities.academic import normalize_doi
-from evidenceos.domain.entities.access import (
-    AccessDecisionEvent,
-    Principal,
-    ProjectAction,
-    role_allows,
-)
+from evidenceos.domain.entities.access import Principal, ProjectAction
 from evidenceos.domain.entities.saved_citation import SavedCitation
 from evidenceos.domain.errors import (
     CitationRevisionConflict,
@@ -62,14 +58,26 @@ class ProjectCitationLibrary:
         self._factory = factory
 
     async def save(
-        self, provider: CitationMetadataProvider, project_id: UUID, doi: str, expected_title: str
+        self,
+        provider: CitationMetadataProvider,
+        project_id: UUID,
+        doi: str,
+        expected_title: str,
+        *,
+        actor: Principal | None = None,
+        request_id: str = "",
     ) -> SavedCitation:
+        """Verify outside the transaction; recheck access before writing when exposed."""
         # Confirm existence before provider access; release DB session during network I/O.
         async with self._factory() as uow:
             if await uow.projects.get(project_id) is None:
                 raise ProjectNotFound("Project not found")
         snapshot = await verify_snapshot(provider, project_id, doi, expected_title)
         async with self._factory() as uow:
+            if actor is not None:
+                await recheck_project_access(
+                    uow, actor, project_id, ProjectAction.WRITE, "citation.save", request_id
+                )
             saved = await persist_snapshot(uow.saved_citations, snapshot)
             await uow.commit()
             return saved
@@ -110,26 +118,14 @@ class ProjectCitationLibrary:
         )
         async with self._factory() as uow:
             if actor is not None:
-                role = (
-                    None
-                    if actor.is_operator
-                    else await uow.memberships.role_for(
-                        expected.project_id, actor.key, for_update=True
-                    )
+                await recheck_project_access(
+                    uow,
+                    actor,
+                    expected.project_id,
+                    ProjectAction.WRITE,
+                    "citation.refresh",
+                    request_id,
                 )
-                allowed = actor.is_operator or role_allows(role, ProjectAction.WRITE)
-                await uow.access_audit.append(
-                    AccessDecisionEvent.create(
-                        actor.key,
-                        expected.project_id,
-                        "citation.refresh",
-                        "allowed" if allowed else "denied",
-                        request_id,
-                    )
-                )
-                if not allowed:
-                    await uow.commit()
-                    raise ProjectNotFound("Project not found")
             refreshed = await uow.saved_citations.refresh(expected, candidate)
             await uow.commit()
             return refreshed

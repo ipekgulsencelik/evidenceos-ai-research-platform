@@ -77,16 +77,19 @@ class ListLibraryItems:
         entries = await ListLiteratureAnalyses(self._uow_factory).execute(project_id, limit=100)
         items: list[LibraryItem] = []
         async with self._uow_factory() as uow:
-            for entry in entries:
-                stored = await uow.library.get(entry.id)
-                metadata = stored or LibraryMetadata.create(entry.id, ReadingStatus.TO_READ, ())
-                if query and query.casefold() not in entry.profile.document_title.casefold():
-                    continue
-                if status is not None and metadata.status is not status:
-                    continue
-                if tag and tag.casefold() not in {t.casefold() for t in metadata.tags}:
-                    continue
-                items.append(LibraryItem(entry, metadata))
-                if len(items) >= limit:
-                    break
+            # One query for all catalog metadata instead of one per entry.
+            catalog = await uow.library.get_many([entry.id for entry in entries])
+        for entry in entries:
+            metadata = catalog.get(entry.id) or LibraryMetadata.create(
+                entry.id, ReadingStatus.TO_READ, ()
+            )
+            if query and query.casefold() not in entry.profile.document_title.casefold():
+                continue
+            if status is not None and metadata.status is not status:
+                continue
+            if tag and tag.casefold() not in {t.casefold() for t in metadata.tags}:
+                continue
+            items.append(LibraryItem(entry, metadata))
+            if len(items) >= limit:
+                break
         return items

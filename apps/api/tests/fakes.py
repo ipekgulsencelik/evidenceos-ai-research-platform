@@ -1,5 +1,6 @@
 """In-memory implementations for fast use-case and HTTP tests."""
 
+from collections.abc import Sequence
 from types import TracebackType
 from uuid import UUID
 
@@ -88,6 +89,9 @@ class FakeLibraryRepository:
 
     async def get(self, entry_id: UUID) -> LibraryMetadata | None:
         return self.data.get(entry_id)
+
+    async def get_many(self, entry_ids: Sequence[UUID]) -> dict[UUID, LibraryMetadata]:
+        return {key: self.data[key] for key in entry_ids if key in self.data}
 
     async def upsert(self, metadata: LibraryMetadata) -> None:
         self.data[metadata.entry_id] = metadata

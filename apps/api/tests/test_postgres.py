@@ -609,3 +609,130 @@ async def test_postgres_refresh_rechecks_revoked_editor_and_audits_denial() -> N
             )
     finally:
         await engine.dispose()
+
+
+@pytest.mark.integration
+@pytest.mark.asyncio
+async def test_postgres_slow_writes_recheck_revoked_membership_and_audit() -> None:
+    """Citation save and PDF analysis re-authorize after slow external I/O."""
+    from evidenceos.application.use_cases.saved_citations import ProjectCitationLibrary
+    from evidenceos.domain.entities.academic import CitationMetadata
+    from evidenceos.domain.errors import ProjectNotFound
+    from tests.test_saved_citations import METADATA, Provider
+
+    dsn = os.getenv("EVIDENCEOS_TEST_DATABASE_URL")
+    if not dsn:
+        pytest.skip("requires an explicit disposable PostgreSQL test database")
+    engine = create_async_engine(dsn)
+    try:
+        sessions = async_sessionmaker(engine, expire_on_commit=False)
+
+        def factory() -> SqlAlchemyUnitOfWork:
+            return SqlAlchemyUnitOfWork(sessions)
+
+        owner = Principal(stable_subject_key("https://issuer.example", "owner"), "oidc_user")
+        editor = Principal(stable_subject_key("https://issuer.example", "editor"), "oidc_user")
+        project = await CreateProject(factory).execute(
+            CreateProjectCommand("Slow write recheck", ResearchDomain.ACADEMIC), actor=owner
+        )
+        admin = ManageProjectMemberships(factory)
+        await admin.assign(owner, project.id, editor.key, ProjectRole.EDITOR)
+
+        class RevokingProvider(Provider):
+            async def lookup(self, doi: str) -> CitationMetadata | None:
+                await admin.revoke(owner, project.id, editor.key)
+                return await super().lookup(doi)
+
+        library = ProjectCitationLibrary(factory)
+        with pytest.raises(ProjectNotFound):
+            await library.save(
+                RevokingProvider(),
+                project.id,
+                METADATA.doi,
+                METADATA.title,
+                actor=editor,
+                request_id="save-revoked",
+            )
+        assert await library.list(project.id) == []
+        # Revoked before the (here instantaneous) analysis finishes.
+        with pytest.raises(ProjectNotFound):
+            await SaveLiteratureAnalysis(factory).execute(
+                project.id, example_profile(), actor=editor, request_id="analysis-revoked"
+            )
+        async with factory() as uow:
+            assert await uow.literature.list_for_project(project.id) == []
+            events = await uow.access_audit.latest(project.id)
+        denied = {
+            (event.action, event.request_id)
+            for event in events
+            if event.outcome == "denied" and event.actor_key == editor.key
+        }
+        assert ("citation.save", "save-revoked") in denied
+        assert ("literature.analyze", "analysis-revoked") in denied
+
+        # A current editor still succeeds, and the allowed decision is journalled.
+        await admin.assign(owner, project.id, editor.key, ProjectRole.EDITOR)
+        saved = await library.save(
+            Provider(), project.id, METADATA.doi, METADATA.title, actor=editor, request_id="ok"
+        )
+        assert await library.list(project.id) == [saved]
+        entry = await SaveLiteratureAnalysis(factory).execute(
+            project.id, example_profile(), actor=editor, request_id="ok"
+        )
+        assert (await GetLiteratureAnalysis(factory).execute(project.id, entry.id)).id == entry.id
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.integration
+@pytest.mark.asyncio
+async def test_postgres_concurrent_first_upserts_do_not_conflict() -> None:
+    """Library metadata and membership grants are single atomic upserts."""
+    import asyncio
+
+    dsn = os.getenv("EVIDENCEOS_TEST_DATABASE_URL")
+    if not dsn:
+        pytest.skip("requires an explicit disposable PostgreSQL test database")
+    engine = create_async_engine(dsn, pool_size=10)
+    try:
+        sessions = async_sessionmaker(engine, expire_on_commit=False)
+
+        def factory() -> SqlAlchemyUnitOfWork:
+            return SqlAlchemyUnitOfWork(sessions)
+
+        owner = Principal(stable_subject_key("https://issuer.example", "owner"), "oidc_user")
+        member = stable_subject_key("https://issuer.example", "concurrent-member")
+        project = await CreateProject(factory).execute(
+            CreateProjectCommand("Concurrent upserts", ResearchDomain.ACADEMIC), actor=owner
+        )
+        statuses = (ReadingStatus.READING, ReadingStatus.REVIEWED)
+        for _ in range(5):
+            # A fresh entry each round: both requests race to create its metadata row.
+            entry = await SaveLiteratureAnalysis(factory).execute(project.id, example_profile())
+            await asyncio.gather(
+                *(
+                    UpdateLibraryMetadata(factory).execute(
+                        UpdateCatalogCommand(project.id, entry.id, status, (status.value,))
+                    )
+                    for status in statuses
+                )
+            )
+        items = await ListLibraryItems(factory).execute(project.id)
+        assert len(items) == 5
+        for item in items:
+            assert item.metadata.status in statuses
+            assert item.metadata.tags == (item.metadata.status.value,)
+
+        admin = ManageProjectMemberships(factory)
+        await asyncio.gather(
+            admin.assign(owner, project.id, member, ProjectRole.VIEWER),
+            admin.assign(owner, project.id, member, ProjectRole.EDITOR),
+        )
+        members = {m.principal_key: m.role for m in await admin.list_members(owner, project.id)}
+        assert members[owner.key] is ProjectRole.OWNER
+        assert members[member] in (ProjectRole.VIEWER, ProjectRole.EDITOR)
+        await admin.assign(owner, project.id, member, ProjectRole.REVIEWER)
+        members = {m.principal_key: m.role for m in await admin.list_members(owner, project.id)}
+        assert members[member] is ProjectRole.REVIEWER
+    finally:
+        await engine.dispose()

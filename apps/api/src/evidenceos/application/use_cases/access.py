@@ -14,6 +14,40 @@ from evidenceos.domain.errors import InvalidMembershipChange, ProjectNotFound
 from evidenceos.domain.ports.repositories import UnitOfWork, UnitOfWorkFactory
 
 
+async def recheck_project_access(
+    uow: UnitOfWork,
+    actor: Principal,
+    project_id: UUID,
+    action: ProjectAction,
+    audit_action: str,
+    request_id: str = "",
+) -> None:
+    """Re-authorize inside a write transaction, after slow external I/O.
+
+    The HTTP permission check runs before provider calls that can take many
+    seconds. Locking the actor's membership row here means a concurrent revoke
+    or downgrade either commits first (and is seen) or waits for this write.
+    The decision is journalled; a denial is committed before raising.
+    """
+    if actor.is_operator:
+        allowed = True
+    else:
+        role = await uow.memberships.role_for(project_id, actor.key, for_update=True)
+        allowed = role_allows(role, action)
+    await uow.access_audit.append(
+        AccessDecisionEvent.create(
+            actor.key,
+            project_id,
+            audit_action,
+            "allowed" if allowed else "denied",
+            request_id,
+        )
+    )
+    if not allowed:
+        await uow.commit()
+        raise ProjectNotFound(f"project '{project_id}' not found")
+
+
 class EnforceProjectAccess:
     def __init__(self, factory: UnitOfWorkFactory) -> None:
         self._factory = factory

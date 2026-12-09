@@ -13,7 +13,7 @@ from evidenceos.application.use_cases.workspace import (
     SaveReviewCommand,
     SaveReviewRevision,
 )
-from evidenceos.domain.entities.access import ProjectAction
+from evidenceos.domain.entities.access import Principal, ProjectAction
 from evidenceos.domain.ports.document import DocumentTextExtractor
 from evidenceos.domain.ports.literature import LiteratureAnalyst
 from evidenceos.domain.ports.repositories import UnitOfWorkFactory
@@ -25,6 +25,7 @@ from evidenceos.presentation.api.routes.literature import (
     get_literature_analyst,
     get_pdf_extractor,
 )
+from evidenceos.presentation.api.security import validate_service_credential
 from evidenceos.presentation.api.workspace_schemas import (
     ReviewRevisionRequest,
     ReviewRevisionResponse,
@@ -48,6 +49,7 @@ async def analyze_and_save_pdf(
     extractor: Annotated[DocumentTextExtractor, Depends(get_pdf_extractor)],
     analyst: Annotated[LiteratureAnalyst, Depends(get_literature_analyst)],
     uow_factory: Annotated[UnitOfWorkFactory, Depends(get_uow_factory)],
+    actor: Annotated[Principal, Depends(validate_service_credential)],
 ) -> SavedLiteratureResponse:
     # Validate the destination before calling an external provider.
     from evidenceos.application.use_cases.projects import GetProject
@@ -58,7 +60,13 @@ async def analyze_and_save_pdf(
     if project.domain is not ResearchDomain.ACADEMIC:
         raise InvalidResearchWorkspace("Literature workspace requires an academic project")
     profile = await extract_pdf_profile(request, file, share_excerpts_with_ai, extractor, analyst)
-    saved = await SaveLiteratureAnalysis(uow_factory).execute(project_id, profile)
+    # The analysis can take many seconds: re-authorize in the write transaction.
+    saved = await SaveLiteratureAnalysis(uow_factory).execute(
+        project_id,
+        profile,
+        actor=actor,
+        request_id=getattr(request.state, "request_id", ""),
+    )
     return SavedLiteratureResponse.from_entity(saved)
 
 

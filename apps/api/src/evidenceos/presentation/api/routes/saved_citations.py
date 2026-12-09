@@ -47,13 +47,20 @@ async def list_citations(
 async def save_citation(
     project_id: UUID,
     payload: SaveCitationRequest,
+    request: Request,
     factory: Annotated[UnitOfWorkFactory, Depends(get_uow_factory)],
     provider: Annotated[CitationMetadataProvider, Depends(get_citation_provider)],
+    actor: Annotated[Principal, Depends(validate_service_credential)],
     response: Response,
 ) -> SavedCitationResponse:
     response.headers["Cache-Control"] = "no-store"
     citation = await ProjectCitationLibrary(factory).save(
-        provider, project_id, payload.doi, payload.expected_title
+        provider,
+        project_id,
+        payload.doi,
+        payload.expected_title,
+        actor=actor,
+        request_id=getattr(request.state, "request_id", ""),
     )
     return SavedCitationResponse.from_entity(citation)
 
