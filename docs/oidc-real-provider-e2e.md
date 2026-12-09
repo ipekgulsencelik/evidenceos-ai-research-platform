@@ -52,6 +52,11 @@ In GitHub, create and protect the **`oidc-e2e` Environment**. Add:
 | `EVIDENCEOS_E2E_USER_B` | Environment secret | Second staging login |
 | `EVIDENCEOS_E2E_PASSWORD_B` | Environment secret | Second staging password |
 
+The workflow passes the four account secrets **only** to the configuration
+check and the Playwright test step. Dependency installation (`npm ci`, which
+runs package install scripts) and the browser installer never see them; keep
+it that way when editing the workflow.
+
 No IdP client secret, JWT, user password, refresh token or browser session
 should appear in GitHub logs, issues, or test artifacts. The suite disables
 video, screenshots and traces; keep provider debugging logs off.
