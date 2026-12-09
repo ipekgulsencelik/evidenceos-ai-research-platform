@@ -35,6 +35,17 @@ export function fakeStorage() {
       ttl.set(key, seconds);
       return 1;
     },
+    /** Only the compare-and-delete lock release script is supported. */
+    async eval(script: string, options: { keys: string[]; arguments: string[] }) {
+      if (!script.includes("redis.call('GET', KEYS[1]) == ARGV[1]")) {
+        throw new Error("Unexpected Lua script in fake Redis");
+      }
+      const [key] = options.keys;
+      if (data.get(key) !== options.arguments[0]) return 0;
+      data.delete(key);
+      ttl.delete(key);
+      return 1;
+    },
     async del(keys: string | string[]) {
       let removed = 0;
       for (const key of Array.isArray(keys) ? keys : [keys]) {

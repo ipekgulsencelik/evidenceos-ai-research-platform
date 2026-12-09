@@ -13,13 +13,20 @@ import {
   SESSION_MAX_SECONDS, type SessionRecord, openSessionRecord, sealSessionRecord,
 } from "./oidc-session";
 
-type SessionRedisCommands = Pick<ReturnType<typeof createClient>, "set" | "get" | "del" | "expire">;
+type SessionRedisCommands = Pick<
+  ReturnType<typeof createClient>, "set" | "get" | "del" | "expire" | "eval"
+>;
 
 const SESSION_ID_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 const SESSION_NAMESPACE = "evidenceos:session:v2:";
 const LOCK_NAMESPACE = "evidenceos:session-refresh-lock:v1:";
-/** Longer than the refresh HTTP timeout, so a lock never outlives its holder silently. */
+/** Longer than one refresh (discovery + grant, each bounded by
+ * OIDC_HTTP_TIMEOUT_SECONDS), so a lock normally outlives its holder's work. */
 export const REFRESH_LOCK_MILLISECONDS = 15000;
+
+/** Delete the lock only if it still holds this holder's token. */
+const RELEASE_LOCK_SCRIPT =
+  "if redis.call('GET', KEYS[1]) == ARGV[1] then return redis.call('DEL', KEYS[1]) end return 0";
 
 export function createSessionId(): string {
   return randomBytes(32).toString("base64url");
@@ -98,17 +105,44 @@ export class RedisSessionRegistry {
     await this.redis.del([sessionRegistryKey(sessionId), sessionRefreshLockKey(sessionId)]);
   }
 
-  /** One replica refreshes a session at a time, so a rotating refresh token is used once. */
-  async acquireRefreshLock(sessionId: string): Promise<boolean> {
-    const result = await this.redis.set(sessionRefreshLockKey(sessionId), "1", {
+  /** One replica refreshes a session at a time, so a rotating refresh token is used once.
+   * Returns an ownership token for releaseRefreshLock, or null if the lock is held. */
+  async acquireRefreshLock(sessionId: string): Promise<string | null> {
+    const owner = randomBytes(16).toString("hex");
+    const result = await this.redis.set(sessionRefreshLockKey(sessionId), owner, {
       PX: REFRESH_LOCK_MILLISECONDS, NX: true,
     });
-    return result === "OK";
+    return result === "OK" ? owner : null;
   }
 
-  async releaseRefreshLock(sessionId: string): Promise<void> {
-    await this.redis.del(sessionRefreshLockKey(sessionId));
+  /** Atomically release the lock only if it is still ours: a holder whose lock
+   * expired must not delete a lock that another request has since acquired. */
+  async releaseRefreshLock(sessionId: string, owner: string): Promise<void> {
+    await this.redis.eval(RELEASE_LOCK_SCRIPT, {
+      keys: [sessionRefreshLockKey(sessionId)], arguments: [owner],
+    });
   }
+}
+
+/** Register a new browser session and revoke the one it replaces, if any.
+ *
+ * Signing in again from a browser that still carries a session cookie must
+ * not leave the old server record valid until its idle expiry: a copied old
+ * cookie would keep working. Revocation is best effort and happens only after
+ * the new record exists, so a Redis hiccup never blocks a successful login.
+ */
+export async function startBrowserSession(
+  registry: Pick<RedisSessionRegistry, "register" | "revoke">,
+  record: SessionRecord,
+  ttlSeconds: number,
+  previousSessionId?: string,
+): Promise<string> {
+  const sessionId = createSessionId();
+  await registry.register(sessionId, record, ttlSeconds);
+  if (previousSessionId && previousSessionId !== sessionId) {
+    await registry.revoke(previousSessionId).catch(() => undefined);
+  }
+  return sessionId;
 }
 
 /** Reject insecure/missing Redis configuration before starting OIDC login. */

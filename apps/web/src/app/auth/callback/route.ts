@@ -3,7 +3,7 @@ import * as oidc from "openid-client";
 import { NextRequest, NextResponse } from "next/server";
 
 import { browserOidcSettings, discoverProvider } from "@/lib/oidc-client";
-import { createSessionId, getSessionRegistry, sessionTtl } from "@/lib/session-registry";
+import { getSessionRegistry, sessionTtl, startBrowserSession } from "@/lib/session-registry";
 import {
   FLOW_COOKIE, SESSION_COOKIE, cookieOptions, readFlow, readSession, sealCookie,
 } from "@/lib/oidc-session";
@@ -26,7 +26,8 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   if (!settings) return new NextResponse("OIDC login is not configured.", { status: 503 });
 
   const flow = readFlow(request.cookies.get(FLOW_COOKIE)?.value);
-  const hasSession = readSession(request.cookies.get(SESSION_COOKIE)?.value) !== null;
+  const previous = readSession(request.cookies.get(SESSION_COOKIE)?.value);
+  const hasSession = previous !== null;
   const callback = new URL(settings.callbackUrl);
   const incoming = request.nextUrl.searchParams;
   const state = incoming.getAll("state");
@@ -89,9 +90,12 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     };
     // No cookie is issued until a central, expiring server-side record exists.
     // Tokens stay in that encrypted record; the cookie carries only the ID.
-    const sid = createSessionId();
-    await (await getSessionRegistry()).register(
-      sid, record, sessionTtl(record, settings.lifetimes.idleSeconds, now),
+    // The browser's previous session, if any, is revoked once the new one exists.
+    const sid = await startBrowserSession(
+      await getSessionRegistry(),
+      record,
+      sessionTtl(record, settings.lifetimes.idleSeconds, now),
+      previous?.sid,
     );
     const response = NextResponse.redirect(new URL("/", settings.origin), { status: 303 });
     response.headers.set("Cache-Control", "no-store");

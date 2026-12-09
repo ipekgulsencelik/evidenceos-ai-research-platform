@@ -58,7 +58,8 @@ export async function activeAccessToken(
     throw new SessionExpired("Access token expired and no refresh token is available");
   }
 
-  if (!(await registry.acquireRefreshLock(sessionId))) {
+  const lockOwner = await registry.acquireRefreshLock(sessionId);
+  if (lockOwner === null) {
     // Another request or replica is refreshing: wait for its result.
     for (let step = 0; step < WAIT_STEPS; step += 1) {
       await sleep(WAIT_STEP_MILLISECONDS);
@@ -106,6 +107,6 @@ export async function activeAccessToken(
     }
     return next.accessToken;
   } finally {
-    await registry.releaseRefreshLock(sessionId).catch(() => undefined);
+    await registry.releaseRefreshLock(sessionId, lockOwner).catch(() => undefined);
   }
 }
