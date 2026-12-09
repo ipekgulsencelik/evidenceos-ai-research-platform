@@ -53,6 +53,16 @@ transaction as their database changes. Project write authorization decisions
 are recorded before the requested operation; a later failed operation does
 not change the authorization outcome.
 
+Writes that wait on slow external work are authorized **twice**: once at the
+HTTP boundary, and again inside the write transaction after the external
+call. This covers saving a citation (Crossref lookup, `citation.save`),
+refreshing one (`citation.refresh`) and saving a PDF analysis (PDF parsing
+and AI model, `literature.analyze`). The second check locks the actor's
+membership row, so a concurrent revoke or downgrade either commits first and
+is seen, or waits until the write has finished. A denial is journalled and
+committed without writing data, and the API answers 404 as for any
+unauthorized project.
+
 The privileged `GET /api/v1/projects/{project_id}/access-audit` endpoint
 shows up to 100 recent decisions. Only owners (or single-operator mode) may
 read it. These records are **not** a tamper-proof or complete forensic audit

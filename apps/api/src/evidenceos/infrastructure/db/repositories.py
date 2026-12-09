@@ -1,9 +1,11 @@
 """SQLAlchemy implementation of repository ports."""
 
+from collections.abc import Sequence
 from dataclasses import asdict
 from uuid import UUID
 
 from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from evidenceos.domain.entities.access import (
@@ -116,20 +118,24 @@ class SqlAlchemyMembershipRepository:
         return ProjectRole(row.role) if row is not None else None
 
     async def upsert(self, membership: ProjectMembership) -> None:
-        row = await self._session.get(
-            ProjectMembershipRow, (membership.project_id, membership.principal_key)
+        # One atomic statement: concurrent first grants of the same member
+        # update the row instead of failing with a primary-key violation.
+        statement = insert(ProjectMembershipRow).values(
+            project_id=membership.project_id,
+            principal_key=membership.principal_key,
+            role=membership.role.value,
+            created_at=membership.created_at,
         )
-        if row is None:
-            self._session.add(
-                ProjectMembershipRow(
-                    project_id=membership.project_id,
-                    principal_key=membership.principal_key,
-                    role=membership.role.value,
-                    created_at=membership.created_at,
-                )
-            )
-        else:
-            row.role = membership.role.value
+        await self._session.execute(
+            statement.on_conflict_do_update(
+                index_elements=[
+                    ProjectMembershipRow.project_id,
+                    ProjectMembershipRow.principal_key,
+                ],
+                set_={"role": statement.excluded.role},
+            ),
+            execution_options={"synchronize_session": False},
+        )
 
     async def list_for_project(
         self, project_id: UUID, *, limit: int = 100
@@ -318,21 +324,39 @@ class SqlAlchemyLibraryRepository:
             row.entry_id, ReadingStatus(row.status), tuple(row.tags), row.updated_at
         )
 
-    async def upsert(self, metadata: LibraryMetadata) -> None:
-        row = await self._session.get(LibraryMetadataRow, metadata.entry_id)
-        if row is None:
-            self._session.add(
-                LibraryMetadataRow(
-                    entry_id=metadata.entry_id,
-                    status=metadata.status.value,
-                    tags=list(metadata.tags),
-                    updated_at=metadata.updated_at,
-                )
+    async def get_many(self, entry_ids: Sequence[UUID]) -> dict[UUID, LibraryMetadata]:
+        if not entry_ids:
+            return {}
+        rows = await self._session.scalars(
+            select(LibraryMetadataRow).where(LibraryMetadataRow.entry_id.in_(entry_ids))
+        )
+        return {
+            row.entry_id: LibraryMetadata(
+                row.entry_id, ReadingStatus(row.status), tuple(row.tags), row.updated_at
             )
-        else:
-            row.status = metadata.status.value
-            row.tags = list(metadata.tags)
-            row.updated_at = metadata.updated_at
+            for row in rows
+        }
+
+    async def upsert(self, metadata: LibraryMetadata) -> None:
+        # One atomic statement: concurrent first updates of an entry do not
+        # fail with a primary-key violation; the last writer wins.
+        statement = insert(LibraryMetadataRow).values(
+            entry_id=metadata.entry_id,
+            status=metadata.status.value,
+            tags=list(metadata.tags),
+            updated_at=metadata.updated_at,
+        )
+        await self._session.execute(
+            statement.on_conflict_do_update(
+                index_elements=[LibraryMetadataRow.entry_id],
+                set_={
+                    "status": statement.excluded.status,
+                    "tags": statement.excluded.tags,
+                    "updated_at": statement.excluded.updated_at,
+                },
+            ),
+            execution_options={"synchronize_session": False},
+        )
 
 
 class SqlAlchemyQualityReviewRepository:

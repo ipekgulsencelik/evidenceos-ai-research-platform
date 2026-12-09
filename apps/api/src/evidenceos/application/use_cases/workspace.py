@@ -3,7 +3,8 @@
 from dataclasses import dataclass
 from uuid import UUID
 
-from evidenceos.domain.entities.access import Principal
+from evidenceos.application.use_cases.access import recheck_project_access
+from evidenceos.domain.entities.access import Principal, ProjectAction
 from evidenceos.domain.entities.literature import LiteratureFacet, LiteratureProfile
 from evidenceos.domain.entities.project import ResearchDomain, ResearchProject
 from evidenceos.domain.entities.workspace import LiteratureEntry, ReviewRevision
@@ -41,9 +42,21 @@ class SaveLiteratureAnalysis:
     def __init__(self, uow_factory: UnitOfWorkFactory) -> None:
         self._uow_factory = uow_factory
 
-    async def execute(self, project_id: UUID, profile: LiteratureProfile) -> LiteratureEntry:
+    async def execute(
+        self,
+        project_id: UUID,
+        profile: LiteratureProfile,
+        *,
+        actor: Principal | None = None,
+        request_id: str = "",
+    ) -> LiteratureEntry:
+        """Persist an analysis; when exposed, re-authorize after the slow analysis."""
         entry = LiteratureEntry.create(project_id, profile)
         async with self._uow_factory() as uow:
+            if actor is not None:
+                await recheck_project_access(
+                    uow, actor, project_id, ProjectAction.WRITE, "literature.analyze", request_id
+                )
             project = await uow.projects.get(project_id)
             if project is None:
                 raise ProjectNotFound(f"project '{project_id}' not found")
