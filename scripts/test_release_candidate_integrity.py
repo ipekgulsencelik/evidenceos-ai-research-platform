@@ -174,7 +174,10 @@ class LocalImageIntegrityTests(unittest.TestCase):
                 self.assertEqual(validate_image_metadata(tag, image(tag)), [])
 
     def test_root_or_empty_image_user_is_refused(self) -> None:
-        for user in ("", "root", "0", "0:0", "0:appuser", None):
+        for user in (
+            "", "root", "0", "0:0", "0:appuser", None,
+            "root:appuser", "ROOT:1000", "root:", ":1000",
+        ):
             with self.subTest(user=user):
                 metadata = image("evidenceos-api:ci")
                 metadata["Config"]["User"] = user

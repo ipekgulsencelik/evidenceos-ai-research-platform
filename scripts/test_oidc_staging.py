@@ -1,12 +1,17 @@
 """No-network tests for the disposable OIDC staging generator and isolation."""
+from contextlib import redirect_stdout
+import io
 import os
 from pathlib import Path
+import stat
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
 
 import prepare_oidc_staging as generator
 import configure_oidc_staging_logout as logout_config
+import run_local_oidc_e2e as local_e2e
 
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -120,6 +125,65 @@ class IsolatedOidcStagingTests(unittest.TestCase):
             ):
                 self.assertEqual(generator.main(), 1)
             self.assertEqual(env.read_text(encoding="utf-8"), "preserve-local-test-secret")
+
+    def test_generated_secret_files_are_created_owner_only(self):
+        if os.name != "posix":
+            self.skipTest("POSIX file modes")
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory)
+            ca_root = base / "ca"
+            ca_root.mkdir()
+            (ca_root / "rootCA.pem").write_text("synthetic-ca", encoding="utf-8")
+            runtime = base / "runtime"
+            env = base / ".env.oidc-staging"
+
+            def fake_run(command, **kwargs):
+                if command[1:] == ["-CAROOT"]:
+                    return subprocess.CompletedProcess(command, 0, stdout=str(ca_root))
+                (runtime / "idp.pem").write_text("synthetic-cert", encoding="utf-8")
+                (runtime / "idp-key.pem").write_text("synthetic-key", encoding="utf-8")
+                return subprocess.CompletedProcess(command, 0)
+
+            previous = os.umask(0o022)
+            try:
+                with (
+                    patch.object(generator, "ENV_FILE", env),
+                    patch.object(generator, "RUNTIME", runtime),
+                    patch.object(generator.shutil, "which", return_value="mkcert"),
+                    patch.object(generator.subprocess, "run", side_effect=fake_run),
+                    # Without the later chmod the files must already be private:
+                    # the mode is set when they are created, with no readable window.
+                    patch.object(generator.os, "chmod"),
+                    redirect_stdout(io.StringIO()),
+                ):
+                    self.assertEqual(generator.main(), 0)
+            finally:
+                os.umask(previous)
+            for path in (env, runtime / "evidenceos-realm.json"):
+                with self.subTest(path=path.name):
+                    self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o600)
+
+    def test_local_e2e_launcher_never_lets_npx_install_packages(self):
+        with tempfile.TemporaryDirectory() as directory:
+            env = Path(directory) / ".env.oidc-staging"
+            env.write_text(
+                "EVIDENCEOS_E2E_ORIGIN=http://127.0.0.1:3101\n"
+                "EVIDENCEOS_E2E_USER_A=a\nEVIDENCEOS_E2E_PASSWORD_A=synthetic-a\n"
+                "EVIDENCEOS_E2E_USER_B=b\nEVIDENCEOS_E2E_PASSWORD_B=synthetic-b\n",
+                encoding="utf-8",
+            )
+            with (
+                patch.object(local_e2e, "ENV_FILE", env),
+                patch.object(
+                    local_e2e.subprocess, "run",
+                    return_value=subprocess.CompletedProcess([], 0),
+                ) as run,
+                redirect_stdout(io.StringIO()),
+            ):
+                self.assertEqual(local_e2e.main(), 0)
+            command = run.call_args.args[0]
+            self.assertEqual(command[1], "--no-install")
+            self.assertEqual(run.call_args.kwargs["env"]["EVIDENCEOS_E2E_PASSWORD_A"], "synthetic-a")
 
     def test_local_primary_compose_and_dotenv_are_not_modified_by_generator(self):
         script = (ROOT / "scripts" / "prepare_oidc_staging.py").read_text(encoding="utf-8")

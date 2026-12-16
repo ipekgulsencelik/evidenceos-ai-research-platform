@@ -58,7 +58,9 @@ def main() -> int:
     command = "npx.cmd" if os.name == "nt" else "npx"
     try:
         result = subprocess.run(
-            [command, "playwright", "test", "--config", "playwright.staging.config.mjs"],
+            # --no-install: never let npx download an unlocked package while
+            # the real test-account passwords are in its environment.
+            [command, "--no-install", "playwright", "test", "--config", "playwright.staging.config.mjs"],
             cwd=ROOT / "apps" / "web",
             env=env,
             check=False,
