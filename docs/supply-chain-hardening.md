@@ -41,7 +41,7 @@ bumps the Dockerfile only, so update all Python CI jobs in the same PR. Image re
 workflow `run:` steps and scripts are not covered by Dependabot and must be
 updated together with the matching Compose/CI service pin. Pins were
 resolved from the upstream registries, not independently re-verified;
-scanning, SBOMs and provenance/signature checks below remain open.
+artifact SBOMs and provenance/signature checks remain open.
 
 Repository security settings (GitHub, enabled 2026-12-16): Dependabot
 alerts, Dependabot security updates (automatic fix PRs for known
@@ -65,9 +65,10 @@ The job does not audit development dependencies, other platform variants,
 OS packages, or container images. It requires network access to package
 registries and the advisory service; it does not transmit research data.
 
-Review the actual CI log before marking this gate verified. Resolve findings
+Run 49852723628 and subsequent main CI verified this gate on 2026-12-16.
+Resolve findings
 through a reviewed lockfile update; do not suppress an advisory or bypass a
-failed audit to merge. Image scans, artifact SBOMs and provenance remain open.
+failed audit to merge. Artifact SBOMs and provenance remain open.
 
 ## A4: Main branch governance (operator action required)
 
@@ -134,7 +135,7 @@ the existing migration and full-stack tests. Removing packages from
 the final filesystem is not a guarantee that their bytes are absent
 from inherited image layers.
 
-Base OS findings remain unresolved. Some have fixes and some have no
+At this stage, base OS findings remained unresolved. Some have fixes and some have no
 published fixed version in the scan database. Keep immutable base
 references; review refreshed upstream image digests or a separately
 approved reproducible OS patch strategy. Do not infer that removing
@@ -160,18 +161,17 @@ published fixed version. No waiver, CVE ignore or change to the gate
 is authorized by this increment. Re-run the complete CI and record
 remaining findings before considering any release.
 
-### Experimental Alpine API candidate (not approved)
+### Historical Alpine API experiment
 
-This child PR of #138 evaluates Python 3.12 on Alpine 3.24/musl.
+PR #140 evaluated Python 3.12 on Alpine 3.24/musl.
 The committed lockfile contains musllinux wheels for key native
 dependencies (asyncpg, cryptography, cffi, greenlet, pydantic-core,
 SQLAlchemy and MarkupSafe). Runtime compatibility is not established
 by wheel availability alone.
 
-The experiment resolves the official Python image index in CI, logs
-its digest, and passes that exact reference into the Docker build.
-This is an experiment-only mutable tag resolution; a reviewed literal
-digest must be committed before adoption in #138. The candidate keeps
+The initial experiment resolved the official Python image index in CI, logged
+its digest, and passed that exact reference into the Docker build.
+The literal digest was subsequently pinned before integration into #138. The candidate keeps
 the non-root UID, removes uv from runtime, uses the verified Alpine
 package version constraints, and checks file writability using Python
 instead of GNU find. All existing integration, resource and Trivy gates
@@ -205,6 +205,24 @@ versions explicitly based on the resolver log, retaining the exact base
 image digest and strict scan policy. All four non-Docker CI jobs passed.
 The next build and full scans are required; version availability alone
 does not prove vulnerability remediation.
+
+### Verified clean candidate (2026-12-16)
+
+[CI run 49858275391](https://github.com/ipekgulsencelik/evidenceos-ai-research-platform/actions/runs/49858275391)
+at commit `d19d17f58e12bdaa8203bd1b186ac7cb8d2b6b37` passed all five
+jobs, including both Trivy image scans (0 HIGH / 0 CRITICAL each),
+with no exclusions. The final Alpine API candidate preserves the
+existing non-root, resource, HTTP, migration and full-stack gates.
+PR #140 was merged into the #138 integration branch, not main.
+A fresh #138 CI result is required before main merge.
+
+The package count fell from 114 to 0 at this scan point; this does not
+mean the images are free of all vulnerabilities, or that future scans
+will remain clean. Direct OS version pins are not a full OS lockfile or
+repository snapshot. Registry provenance, artifact SBOMs, signed
+attestations, other platform builds and production acceptance remain open.
+Track the Debian alternative's remediation in issue #139; the adopted
+candidate uses Alpine instead.
 
 ## Acceptance
 
