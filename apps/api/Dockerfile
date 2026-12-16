@@ -20,6 +20,17 @@ RUN uv sync --locked --no-dev --no-editable
 
 # Reuse the exact Python base and virtualenv path, without copying uv/uvx.
 FROM python-base AS runtime
+# Explicit security patch versions reported by Trivy (Debian 13).
+# A missing/superseded version fails the build; review updates rather than
+# falling back to an unpinned package upgrade.
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends --only-upgrade \
+      libc-bin=2.41-12+deb13u6 libc6=2.41-12+deb13u6 \
+      libssl3t64=3.5.10-1~deb13u1 openssl=3.5.10-1~deb13u1 \
+      openssl-provider-legacy=3.5.10-1~deb13u1 \
+      libzstd1=1.5.7+dfsg-1+deb13u1 \
+      login.defs=1:4.17.5-0+deb13u1 passwd=1:4.17.5-0+deb13u1 && \
+    rm -rf /var/lib/apt/lists/*
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
 WORKDIR /app

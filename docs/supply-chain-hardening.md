@@ -142,6 +142,24 @@ build tools will make the vulnerability gate green. No ignored CVEs,
 severity relaxation or bypass is introduced. A new scan is required
 to measure the actual effect.
 
+### Second scan and targeted OS patches
+
+Run 49854601375 confirmed that uv/uvx and npm findings disappeared:
+60 HIGH Debian and 7 HIGH Alpine findings remained, with no CRITICAL
+findings in either image. All four other CI jobs passed. The Docker
+job failed as intended because HIGH findings still exist.
+
+The next increment pins explicit fixed OS package versions reported by
+Trivy (glibc, OpenSSL, zstd and shadow on Debian; BusyBox and OpenSSL on
+Alpine). These are direct package version constraints, not a complete
+snapshot or lock of the OS package repository. Availability and
+dependency resolution must be verified by the next build. If an exact
+version is unavailable or superseded, review the replacement; do not
+fall back to an unrestricted upgrade. Some advisories still have no
+published fixed version. No waiver, CVE ignore or change to the gate
+is authorized by this increment. Re-run the complete CI and record
+remaining findings before considering any release.
+
 ## Acceptance
 
 - Clean checkout installs without modifying lockfiles.

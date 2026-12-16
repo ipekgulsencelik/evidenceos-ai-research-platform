@@ -10,6 +10,10 @@ WORKDIR /app
 ENV NODE_ENV=production
 ENV HOSTNAME=0.0.0.0
 ENV PORT=3000
+# Explicit security patch versions reported by Trivy (Alpine 3.24).
+RUN apk add --no-cache --upgrade \
+    busybox=1.37.0-r32 ssl_client=1.37.0-r32 \
+    libcrypto3=3.5.10-r0 libssl3=3.5.10-r0
 # The standalone server needs Node, not the package managers bundled in the base.
 RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
     /opt/yarn* && \
