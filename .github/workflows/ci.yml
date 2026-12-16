@@ -281,6 +281,8 @@ jobs:
             --entrypoint sh evidenceos-api:ci -c '
             set -e
             test "$(id -un)" = appuser
+            ! command -v uv
+            ! command -v uvx
             for path in /app /app/src /app/.venv /app/.venv/bin /app/migrations; do
               if [ -w "$path" ]; then echo "$path is writable by the runtime user" >&2; exit 1; fi
             done
@@ -322,6 +324,16 @@ jobs:
           EVIDENCEOS_DRILL_CONFIRM=isolated-synthetic-only bash scripts/drill_disposable_postgres_backup.sh
       - name: Build Web image
         run: docker build -t evidenceos-web:ci apps/web
+      - name: Web runtime excludes build package managers
+        run: |
+          docker run --rm --network none --entrypoint sh evidenceos-web:ci -ec '
+            test "$(id -u)" -ne 0
+            node --version
+            for tool in npm npx corepack yarn yarnpkg pnpm pnpx; do
+              if command -v "$tool"; then echo "Unexpected runtime tool: $tool" >&2; exit 1; fi
+            done
+            test ! -d /usr/local/lib/node_modules/npm
+            test -f /app/server.js'
       - name: Disposable full-stack storage and Redis quota load
         run: |
           project="evidenceos-load-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"

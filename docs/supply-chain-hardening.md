@@ -120,6 +120,28 @@ registry digest attestation, signed provenance, secret scan or complete
 security assessment. The first successful CI result must be verified
 before marking this gate complete.
 
+### First scan and runtime remediation
+
+PR #138 initial run 49853572317 reported Debian OS 60 HIGH findings,
+uv and uvx each 5 HIGH / 1 CRITICAL, Alpine OS 7 HIGH, and bundled npm
+dependencies 34 HIGH / 1 CRITICAL. Counts are package findings, not
+unique CVEs or proof of exploitability. Both image gates failed.
+The API now builds its virtual environment in a separate stage on the
+same pinned Python base, and copies only the application directory to
+runtime. The Web image removes npm, Corepack and Yarn tooling from the
+final filesystem; Node remains. CI checks their absence and exercises
+the existing migration and full-stack tests. Removing packages from
+the final filesystem is not a guarantee that their bytes are absent
+from inherited image layers.
+
+Base OS findings remain unresolved. Some have fixes and some have no
+published fixed version in the scan database. Keep immutable base
+references; review refreshed upstream image digests or a separately
+approved reproducible OS patch strategy. Do not infer that removing
+build tools will make the vulnerability gate green. No ignored CVEs,
+severity relaxation or bypass is introduced. A new scan is required
+to measure the actual effect.
+
 ## Acceptance
 
 - Clean checkout installs without modifying lockfiles.
