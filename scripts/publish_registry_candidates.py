@@ -17,30 +17,35 @@ MEDIA_TYPES = {
 }
 
 
+class RegistryValidationError(ValueError):
+    """Fixed, non-sensitive registry validation failure reason."""
+
+
 def validate_registry_manifest(manifest: object, local_id: str) -> None:
     if not IMAGE_ID.fullmatch(local_id):
-        raise ValueError("invalid local ID")
+        raise RegistryValidationError("invalid local ID")
     if not isinstance(manifest, dict) or manifest.get("schemaVersion") != 2:
-        raise ValueError("invalid registry manifest")
-    if manifest.get("mediaType") not in MEDIA_TYPES:
-        raise ValueError("expected single-platform image manifest")
+        raise RegistryValidationError("invalid registry manifest")
+    media_type = manifest.get("mediaType")
+    if not isinstance(media_type, str) or media_type not in MEDIA_TYPES:
+        raise RegistryValidationError("expected single-platform image manifest")
     config = manifest.get("config")
     if not isinstance(config, dict) or config.get("digest") != local_id:
-        raise ValueError("registry config does not match tested image")
+        raise RegistryValidationError("registry config does not match tested image")
     layers = manifest.get("layers")
     if not isinstance(layers, list) or not layers:
-        raise ValueError("missing layers")
+        raise RegistryValidationError("missing layers")
     for layer in layers:
         if not isinstance(layer, dict) or not isinstance(layer.get("digest"), str):
-            raise ValueError("invalid layer descriptor")
+            raise RegistryValidationError("invalid layer descriptor")
         if not IMAGE_ID.fullmatch(layer["digest"]):
-            raise ValueError("invalid layer digest")
+            raise RegistryValidationError("invalid layer digest")
 
 
 def parse_push_digest(output: str) -> str:
     values = re.findall(r"(?m)^\S+: digest: (sha256:[0-9a-f]{64}) size: [0-9]+\s*$", output)
     if len(values) != 1:
-        raise ValueError("expected exactly one registry push digest")
+        raise RegistryValidationError("expected exactly one registry push digest")
     return values[0]
 
 
@@ -83,7 +88,7 @@ def main() -> int:
         # Verify both loaded images before publishing either one.
         for tag, _ in IMAGES.values():
             if image_id(tag) != by_tag[tag]:
-                raise ValueError("loaded image ID mismatch")
+                raise RegistryValidationError("loaded image ID mismatch")
         results = {}
         for key, (tag, _) in IMAGES.items():
             name = REPOSITORY + key
@@ -102,12 +107,15 @@ def main() -> int:
             print(f"Registry step: {key}: validate pulled config ID",
                   file=sys.stderr, flush=True)
             if image_id(immutable) != by_tag[tag]:
-                raise ValueError("registry pull ID mismatch")
+                raise RegistryValidationError("registry pull ID mismatch")
             results[key] = digest
         with Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8") as stream:
             for key, digest in results.items():
                 stream.write(f"{key}_digest={digest}\n")
         print(json.dumps({"registry_digests": results, "release_authorized": False}))
+    except RegistryValidationError as exc:
+        print(f"Registry validation failed: {exc}", file=sys.stderr, flush=True)
+        return 1
     except (OSError, ValueError, subprocess.SubprocessError, RecursionError):
         print("Registry candidate publication or binding failed", file=sys.stderr)
         return 1

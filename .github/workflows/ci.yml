@@ -287,6 +287,39 @@ jobs:
             echo "Intentionally invalid staging Terraform plan was accepted" >&2
             exit 1
           fi
+      # TEMPORARY PR-only read-only investigation; remove before merge.
+      - name: Investigate historical unapproved candidate manifest
+        if: github.event_name == 'pull_request' && github.head_ref == 'fix/registry-manifest-binding-investigation'
+        timeout-minutes: 2
+        run: |
+          python - <<'PY'
+          import json
+          import subprocess
+          import sys
+          sys.path.insert(0, "scripts")
+          from publish_registry_candidates import RegistryValidationError, validate_registry_manifest
+          ref = "ghcr.io/ipekgulsencelik/evidenceos-api:candidate-ca7a9dbb7ac3c75299043eb78f22ab98f8de93fa-49873973166-1"
+          expected = "sha256:52017f9217485a60d6fd3be16fafb948fd18ba28965361a7fa64b7c0632e8324"
+          try:
+              raw = subprocess.run(
+                  ["docker", "buildx", "imagetools", "inspect", "--raw", ref],
+                  capture_output=True, check=True, timeout=45,
+              ).stdout
+              if len(raw) > 1024 * 1024:
+                  raise ValueError("probe response too large")
+              obj = json.loads(raw)
+              if isinstance(obj, dict):
+                  config = obj.get("config")
+                  print("Manifest index:", isinstance(obj.get("manifests"), list))
+                  print("Config matches:", isinstance(config, dict) and config.get("digest") == expected)
+                  print("Has mediaType:", "mediaType" in obj)
+              validate_registry_manifest(obj, expected)
+              print("Historical tag passed current binding policy; tag is mutable")
+          except RegistryValidationError as exc:
+              print("Historical tag validation:", exc)
+          except (OSError, ValueError, subprocess.SubprocessError, RecursionError):
+              print("Historical tag probe unavailable; no credentials or registry writes used")
+          PY
       - name: Build API image
         run: docker build -t evidenceos-api:ci apps/api
       - name: API runtime user cannot modify installed code

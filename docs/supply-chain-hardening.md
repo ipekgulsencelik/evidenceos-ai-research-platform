@@ -341,6 +341,19 @@ cover failed and timed-out subprocess diagnostics. A new protected-main
 manual run after successful CI is required; no automatic retry or release
 promotion is introduced.
 
+### Second manual attempt
+
+Run 49873973166 passed all six prerequisite jobs. GHCR authentication,
+API candidate push, push digest parsing and immutable manifest inspection
+succeeded; manifest binding failed before the API pull or Web publication.
+No image signing or provenance ran. A partial unsigned API candidate may
+remain in GHCR. Do not promote it.
+
+The next increment exposes fixed validation failure reasons without
+printing untrusted registry bodies or credentials. The exact rejected
+manifest field is not yet known. No accepted manifest formats or digest
+checks are relaxed.
+
 ## Acceptance
 
 - Clean checkout installs without modifying lockfiles.
