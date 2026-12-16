@@ -1,5 +1,12 @@
-# Keeps SHA-pinned GitHub Actions and digest-pinned container images current.
-# Each update arrives as a reviewable PR that runs the full CI.
+# Keeps SHA-pinned GitHub Actions, digest-pinned container images and the
+# locked Python (uv) and web (npm) dependencies current. Each update arrives
+# as a reviewable PR that runs the full CI.
+#
+# Application packages: minor and patch releases are grouped into one weekly
+# PR per app; major releases are left out (they usually need code changes and
+# are done deliberately). Security updates are not affected by these rules.
+# @playwright/test stays on its pinned minor because each Playwright release
+# supports specific CI runner images (see the web job in ci.yml).
 #
 # Container images: only digest refreshes and patch releases of the pinned
 # tag. Dependabot reads Docker tags as versions, so "3.12-slim" -> "3.15-slim"
@@ -40,3 +47,29 @@ updates:
     groups:
       compose-images:
         patterns: ["*"]
+
+  - package-ecosystem: uv
+    directory: /apps/api
+    schedule:
+      interval: weekly
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+    groups:
+      api-python:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+
+  - package-ecosystem: npm
+    directory: /apps/web
+    schedule:
+      interval: weekly
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@playwright/test"
+        update-types: ["version-update:semver-minor"]
+    groups:
+      web-npm:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
