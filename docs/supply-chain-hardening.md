@@ -277,6 +277,45 @@ cannot validate live keyless signing: verify the first main push signing
 job and its artifact separately. Main branch protection is still required
 for meaningful governance of the signing identity.
 
+### Verified main SBOM signature
+
+Run 49861997109 attempt 2 passed all six jobs, including Cosign v3.1.6
+keyless signing, exact workflow/issuer/SHA verification and signed artifact
+17030960813. Attempt 1 failed on a GitHub download HTTP 504 before
+signing. Independent artifact download verification is still open.
+
+## A8: Opt-in registry candidates and provenance
+
+CI now offers a manual workflow_dispatch input publish_candidate (default
+false). Only the canonical repository's protected main ref is eligible;
+the Docker job fails if an explicit publication request violates this
+policy. Branch protection is currently off, so publication is blocked
+until the maintainer enables and verifies the ruleset. A protected-ref
+flag alone does not prove the intended ruleset requirements.
+
+After the existing tests and scans, only an eligible manual run exports
+the exact locally tested images (7-day artifact retention). The separate
+publication job requires successful Docker and SBOM signing jobs, verifies
+the same-run signed SBOM manifest, loads the archived images, checks both
+local config IDs before pushing, and publishes unique candidate tags
+including commit/run/attempt. The pushed manifest must be single-platform,
+contain the original config digest, and pull back to the same local
+image ID. No rebuild occurs between testing and publication.
+
+The job signs the immutable registry digests with Cosign and verifies
+the expected main workflow, OIDC issuer and SHA. The pinned GitHub
+actions/attest v4.2.2 action generates SLSA v1 build provenance
+for each digest; gh attestation verify checks repository, signer workflow,
+source ref, source SHA and GitHub-hosted runner requirement. This is an
+implementation candidate, not an independently assessed SLSA level.
+No latest/stable tags, public visibility change, release approval or
+deployment is performed. A failed run can leave partially published
+candidate images or attestations; consumers must never promote candidates
+from unsuccessful runs. Registry access, permissions, artifact layout,
+signature and provenance interoperability require a real manual run.
+No registry-bound SBOM attestation or production admission controller is
+added in this increment. No manual publication is initiated by this PR.
+
 ## Acceptance
 
 - Clean checkout installs without modifying lockfiles.

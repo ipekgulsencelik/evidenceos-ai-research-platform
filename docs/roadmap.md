@@ -91,3 +91,5 @@ Container supply-chain audit increment: Trivy scans both locally built applicati
 Local image SBOM increment: generate CycloneDX inventories after successful image scans, validate basic structure and expected packages, and upload them with commit/local image ID/file hash metadata. Actual CI artifact verification, registry manifest binding, full schema validation and signed attestations remain open.
 
 Local SBOM signing increment: a main-only OIDC Cosign job signs the manifest after all CI gates pass and verifies exact workflow identity, issuer and commit. PRs test the offline integrity contract without signing credentials. Live main signing verification, registry image signing, provenance and branch governance remain open.
+
+Registry candidate increment: opt-in protected-main CI exports tested images, binds registry manifest digests to signed local inventory config IDs, signs registry digests and generates/verifies SLSA v1 provenance. Branch governance, real registry acceptance, registry-bound SBOM attestations and production approval remain open.
