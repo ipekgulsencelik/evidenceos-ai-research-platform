@@ -15,7 +15,7 @@ uv sync --locked
 uv run --locked pytest --cov=evidenceos --cov-fail-under=80
 ```
 
-Review registry origins, resolved versions and hashes before committing uv.lock. Update the API Dockerfile to copy the lockfile and use uv sync --locked --no-dev --no-editable. Update both Python CI jobs and cache keys to require the committed lockfile. Verify the full CI and both image builds. Do not enforce locked installs before a real resolver-generated lockfile is available.
+Review registry origins, resolved versions and hashes before committing uv.lock. Update the API Dockerfile to copy the lockfile and use uv sync --locked --no-dev --no-editable. Update all Python CI jobs and cache keys to require the committed lockfile. Verify the full CI and both image builds. Do not enforce locked installs before a real resolver-generated lockfile is available.
 
 ## A2: vulnerability and provenance gates
 
@@ -41,7 +41,7 @@ bumps the Dockerfile only, so update all Python CI jobs in the same PR. Image re
 workflow `run:` steps and scripts are not covered by Dependabot and must be
 updated together with the matching Compose/CI service pin. Pins were
 resolved from the upstream registries, not independently re-verified;
-scanning, SBOMs and provenance/signature checks below remain open.
+artifact SBOMs and provenance/signature checks remain open.
 
 Repository security settings (GitHub, enabled 2026-12-16): Dependabot
 alerts, Dependabot security updates (automatic fix PRs for known
@@ -65,9 +65,10 @@ The job does not audit development dependencies, other platform variants,
 OS packages, or container images. It requires network access to package
 registries and the advisory service; it does not transmit research data.
 
-Review the actual CI log before marking this gate verified. Resolve findings
+Run 49852723628 and subsequent main CI verified this gate on 2026-12-16.
+Resolve findings
 through a reviewed lockfile update; do not suppress an advisory or bypass a
-failed audit to merge. Image scans, artifact SBOMs and provenance remain open.
+failed audit to merge. Artifact SBOMs and provenance remain open.
 
 ## A4: Main branch governance (operator action required)
 
@@ -92,6 +93,136 @@ status-check names and GitHub Actions as the check source in the UI.
 Record the active ruleset and verify that a test PR with a failed check
 cannot merge and that a normal PR with all successful checks can merge.
 Do not use a direct push to main for this verification.
+
+## A5: Built container vulnerability gate
+
+The existing `docker` CI job scans the exact locally built
+`evidenceos-api:ci` and `evidenceos-web:ci` images after its existing
+integration and integrity checks. Aqua Trivy action v0.36.0 is pinned to
+upstream commit `ed142fd0673e97e23eac54620cfb913e5ce36c25`; its scanner
+version is explicitly v0.70.0. The action and its installer references
+were checked against upstream source; this is not an independent binary
+provenance attestation.
+
+The policy scans OS and library vulnerabilities, fails on HIGH or CRITICAL
+findings (including unfixed findings), and disables ignore-file exceptions.
+The local Docker image source is selected explicitly; no image is pushed.
+The second scan runs even if the first fails, unless CI is cancelled.
+Scanner setup, database downloads and scan errors also fail the job.
+Results are retained in CI logs; database freshness depends on the
+upstream advisory service. The scanner cache is disabled and the scan
+is time-bounded. No live research providers are contacted.
+
+Review both reports before merging. Remediate by reviewing base-image
+and locked dependency updates, or record a separately reviewed, narrowly
+scoped, expiring exception policy before any exception is introduced.
+No exception mechanism is added here. This gate is not an SBOM,
+registry digest attestation, signed provenance, secret scan or complete
+security assessment. The first successful CI result must be verified
+before marking this gate complete.
+
+### First scan and runtime remediation
+
+PR #138 initial run 49853572317 reported Debian OS 60 HIGH findings,
+uv and uvx each 5 HIGH / 1 CRITICAL, Alpine OS 7 HIGH, and bundled npm
+dependencies 34 HIGH / 1 CRITICAL. Counts are package findings, not
+unique CVEs or proof of exploitability. Both image gates failed.
+The API now builds its virtual environment in a separate stage on the
+same pinned Python base, and copies only the application directory to
+runtime. The Web image removes npm, Corepack and Yarn tooling from the
+final filesystem; Node remains. CI checks their absence and exercises
+the existing migration and full-stack tests. Removing packages from
+the final filesystem is not a guarantee that their bytes are absent
+from inherited image layers.
+
+At this stage, base OS findings remained unresolved. Some have fixes and some have no
+published fixed version in the scan database. Keep immutable base
+references; review refreshed upstream image digests or a separately
+approved reproducible OS patch strategy. Do not infer that removing
+build tools will make the vulnerability gate green. No ignored CVEs,
+severity relaxation or bypass is introduced. A new scan is required
+to measure the actual effect.
+
+### Second scan and targeted OS patches
+
+Run 49854601375 confirmed that uv/uvx and npm findings disappeared:
+60 HIGH Debian and 7 HIGH Alpine findings remained, with no CRITICAL
+findings in either image. All four other CI jobs passed. The Docker
+job failed as intended because HIGH findings still exist.
+
+The next increment pins explicit fixed OS package versions reported by
+Trivy (glibc, OpenSSL, zstd and shadow on Debian; BusyBox and OpenSSL on
+Alpine). These are direct package version constraints, not a complete
+snapshot or lock of the OS package repository. Availability and
+dependency resolution must be verified by the next build. If an exact
+version is unavailable or superseded, review the replacement; do not
+fall back to an unrestricted upgrade. Some advisories still have no
+published fixed version. No waiver, CVE ignore or change to the gate
+is authorized by this increment. Re-run the complete CI and record
+remaining findings before considering any release.
+
+### Historical Alpine API experiment
+
+PR #140 evaluated Python 3.12 on Alpine 3.24/musl.
+The committed lockfile contains musllinux wheels for key native
+dependencies (asyncpg, cryptography, cffi, greenlet, pydantic-core,
+SQLAlchemy and MarkupSafe). Runtime compatibility is not established
+by wheel availability alone.
+
+The initial experiment resolved the official Python image index in CI, logged
+its digest, and passed that exact reference into the Docker build.
+The literal digest was subsequently pinned before integration into #138. The candidate keeps
+the non-root UID, removes uv from runtime, uses the verified Alpine
+package version constraints, and checks file writability using Python
+instead of GNU find. All existing integration, resource and Trivy gates
+remain required. No production release authorization.
+
+### Alpine candidate verification and pinned follow-up
+
+Run 49856689300 passed all four non-Docker jobs and all pre-scan Docker
+functional checks, including PostgreSQL migration, Redis admission,
+HTTP/resource and full-stack workload checks. The Web scan passed.
+The Alpine API scan reported 19 HIGH / 0 CRITICAL, down from 49 HIGH
+on Debian. The 19 findings are in krb5-libs and sqlite-libs with fixed
+versions listed in the scanner report.
+
+The official Python image index resolved during that run is now pinned
+literally in the Dockerfile: `python:3.12-alpine3.24@sha256:c5ba3deef00c7758561a0f03c26f44f10589263d40e732b8748e0d1f38f6dd89`.
+The experimental build argument is removed, restoring normal Docker
+and Compose build entry points. Direct package constraints for
+krb5-libs=1.22.3-r0 and sqlite-libs=3.54.1-r0 are added. Registry
+resolution was observed in CI, not independently attested. The new
+locked candidate requires a complete fresh CI run; neither patched
+package availability nor a clean scan is assumed. No CVE ignores,
+severity changes or release approval.
+
+### Alpine repository version rollover
+
+Run 49857614372 failed during apk resolution, before either image scan.
+The repository now offers krb5-libs=1.22.4-r0 and sqlite-libs=3.54.1-r1
+instead of the earlier fixed versions. This follow-up pins the newer
+versions explicitly based on the resolver log, retaining the exact base
+image digest and strict scan policy. All four non-Docker CI jobs passed.
+The next build and full scans are required; version availability alone
+does not prove vulnerability remediation.
+
+### Verified clean candidate (2026-12-16)
+
+[CI run 49858275391](https://github.com/ipekgulsencelik/evidenceos-ai-research-platform/actions/runs/49858275391)
+at commit `d19d17f58e12bdaa8203bd1b186ac7cb8d2b6b37` passed all five
+jobs, including both Trivy image scans (0 HIGH / 0 CRITICAL each),
+with no exclusions. The final Alpine API candidate preserves the
+existing non-root, resource, HTTP, migration and full-stack gates.
+PR #140 was merged into the #138 integration branch, not main.
+A fresh #138 CI result is required before main merge.
+
+The package count fell from 114 to 0 at this scan point; this does not
+mean the images are free of all vulnerabilities, or that future scans
+will remain clean. Direct OS version pins are not a full OS lockfile or
+repository snapshot. Registry provenance, artifact SBOMs, signed
+attestations, other platform builds and production acceptance remain open.
+Track the Debian alternative's remediation in issue #139; the adopted
+candidate uses Alpine instead.
 
 ## Acceptance
 

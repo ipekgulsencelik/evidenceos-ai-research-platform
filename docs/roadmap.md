@@ -84,4 +84,6 @@ Real HTTP benchmark increment: bounded Uvicorn loopback traffic in the built API
 
 Full-stack storage load increment: isolated Compose network, migrated disposable PostgreSQL, Redis admission quota, authenticated Next.js project create/list workload, and exact 429 propagation checks. OIDC and representative deployment-level workload remain open.
 
-Python supply-chain audit increment: a dedicated CI job checks the locked Linux/Python 3.12 runtime environment with strict pip-audit. Actual CI results, branch ruleset activation, image scanning, artifact SBOMs and provenance remain separate acceptance gates. See [supply-chain hardening](supply-chain-hardening.md).
+Python supply-chain audit increment: a dedicated CI job checks the locked Linux/Python 3.12 runtime environment with strict pip-audit. The Python audit passed on main; branch ruleset activation, artifact SBOMs and provenance remain separate acceptance gates. See [supply-chain hardening](supply-chain-hardening.md).
+
+Container supply-chain audit increment: Trivy scans both locally built application images in the existing Docker CI job, with HIGH/CRITICAL findings (including unfixed findings) blocking success. The pinned Alpine candidate passed both scans with zero HIGH/CRITICAL findings in run 49858275391; PR #140 was integrated into #138. Fresh integration CI and main merge, registry-bound SBOMs, signing and provenance remain separate gates.

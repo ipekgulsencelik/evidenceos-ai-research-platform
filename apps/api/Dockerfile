@@ -1,5 +1,7 @@
 FROM ghcr.io/astral-sh/uv:0.10.12@sha256:72ab0aeb448090480ccabb99fb5f52b0dc3c71923bffb5e2e26517a1c27b7fec AS uv-bin
-FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
+FROM python:3.12-alpine3.24@sha256:c5ba3deef00c7758561a0f03c26f44f10589263d40e732b8748e0d1f38f6dd89 AS python-base
+
+FROM python-base AS build
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -14,10 +16,22 @@ COPY src ./src
 COPY migrations ./migrations
 COPY alembic.ini ./alembic.ini
 COPY logging.json ./logging.json
-# Code and virtualenv stay root-owned and read-only for the runtime user: the
-# API never writes under /app, so it cannot modify its own installed code.
-RUN uv sync --locked --no-dev --no-editable && \
-    useradd --uid 10001 --create-home appuser && \
+RUN uv sync --locked --no-dev --no-editable
+
+# Reuse the exact Python base and virtualenv path, without copying uv/uvx.
+FROM python-base AS runtime
+# Explicit Alpine security patch versions from the Web and API scans.
+RUN apk add --no-cache --upgrade \
+    busybox=1.37.0-r32 ssl_client=1.37.0-r32 \
+    libcrypto3=3.5.10-r0 libssl3=3.5.10-r0 \
+    krb5-libs=1.22.4-r0 sqlite-libs=3.54.1-r1
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
+WORKDIR /app
+COPY --from=build /app /app
+# Code and virtualenv remain root-owned and read-only for the runtime user.
+RUN addgroup -g 10001 appuser && \
+    adduser -D -u 10001 -G appuser appuser && \
     chmod -R a+rX,go-w /app
 USER appuser
 EXPOSE 8000

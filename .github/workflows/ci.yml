@@ -281,12 +281,13 @@ jobs:
             --entrypoint sh evidenceos-api:ci -c '
             set -e
             test "$(id -un)" = appuser
+            for tool in uv uvx; do
+              if command -v "$tool"; then echo "Unexpected runtime tool: $tool" >&2; exit 1; fi
+            done
             for path in /app /app/src /app/.venv /app/.venv/bin /app/migrations; do
               if [ -w "$path" ]; then echo "$path is writable by the runtime user" >&2; exit 1; fi
             done
-            if find /app -writable -print -quit | grep -q .; then
-              echo "a file under /app is writable by the runtime user" >&2; exit 1
-            fi
+            /app/.venv/bin/python -c "import os; assert not any(os.access(os.path.join(root, name), os.W_OK) for root, dirs, files in os.walk(os.getcwd()) for name in dirs + files)"
             /app/.venv/bin/python -c "import evidenceos.presentation.api.app"'
       - name: Profile built API image within isolated resource limits
         run: |
@@ -322,6 +323,16 @@ jobs:
           EVIDENCEOS_DRILL_CONFIRM=isolated-synthetic-only bash scripts/drill_disposable_postgres_backup.sh
       - name: Build Web image
         run: docker build -t evidenceos-web:ci apps/web
+      - name: Web runtime excludes build package managers
+        run: |
+          docker run --rm --network none --entrypoint sh evidenceos-web:ci -ec '
+            test "$(id -u)" -ne 0
+            node --version
+            for tool in npm npx corepack yarn yarnpkg pnpm pnpx; do
+              if command -v "$tool"; then echo "Unexpected runtime tool: $tool" >&2; exit 1; fi
+            done
+            test ! -d /usr/local/lib/node_modules/npm
+            test -f /app/server.js'
       - name: Disposable full-stack storage and Redis quota load
         run: |
           project="evidenceos-load-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
@@ -338,3 +349,40 @@ jobs:
             echo "Intentionally incomplete release candidate was accepted" >&2
             exit 1
           fi
+
+      - name: Scan built API image for high and critical vulnerabilities
+        id: scan_api
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        env:
+          TRIVY_IMAGE_SRC: docker
+          TRIVY_IGNOREFILE: /dev/null
+        with:
+          version: 'v0.70.0'
+          scan-type: image
+          image-ref: evidenceos-api:ci
+          scanners: vuln
+          vuln-type: 'os,library'
+          severity: 'HIGH,CRITICAL'
+          ignore-unfixed: 'false'
+          exit-code: '1'
+          format: table
+          timeout: '8m0s'
+          cache: 'false'
+      - name: Scan built Web image for high and critical vulnerabilities
+        if: ${{ !cancelled() && (steps.scan_api.outcome == 'success' || steps.scan_api.outcome == 'failure') }}
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        env:
+          TRIVY_IMAGE_SRC: docker
+          TRIVY_IGNOREFILE: /dev/null
+        with:
+          version: 'v0.70.0'
+          scan-type: image
+          image-ref: evidenceos-web:ci
+          scanners: vuln
+          vuln-type: 'os,library'
+          severity: 'HIGH,CRITICAL'
+          ignore-unfixed: 'false'
+          exit-code: '1'
+          format: table
+          timeout: '8m0s'
+          cache: 'false'
