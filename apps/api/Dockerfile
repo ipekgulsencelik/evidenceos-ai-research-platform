@@ -24,7 +24,7 @@ FROM python-base AS runtime
 RUN apk add --no-cache --upgrade \
     busybox=1.37.0-r32 ssl_client=1.37.0-r32 \
     libcrypto3=3.5.10-r0 libssl3=3.5.10-r0 \
-    krb5-libs=1.22.3-r0 sqlite-libs=3.54.1-r0
+    krb5-libs=1.22.4-r0 sqlite-libs=3.54.1-r1
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
 WORKDIR /app

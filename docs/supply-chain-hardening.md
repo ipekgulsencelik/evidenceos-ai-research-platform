@@ -196,6 +196,16 @@ locked candidate requires a complete fresh CI run; neither patched
 package availability nor a clean scan is assumed. No CVE ignores,
 severity changes or release approval.
 
+### Alpine repository version rollover
+
+Run 49857614372 failed during apk resolution, before either image scan.
+The repository now offers krb5-libs=1.22.4-r0 and sqlite-libs=3.54.1-r1
+instead of the earlier fixed versions. This follow-up pins the newer
+versions explicitly based on the resolver log, retaining the exact base
+image digest and strict scan policy. All four non-Docker CI jobs passed.
+The next build and full scans are required; version availability alone
+does not prove vulnerability remediation.
+
 ## Acceptance
 
 - Clean checkout installs without modifying lockfiles.
