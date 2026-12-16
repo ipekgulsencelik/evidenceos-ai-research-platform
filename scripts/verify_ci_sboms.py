@@ -24,7 +24,7 @@ def read_bounded(path: Path, limit: int) -> bytes:
     return data
 
 
-def verify_inventory(directory: Path, commit: str) -> None:
+def verify_inventory(directory: Path, commit: str, *, require_config: bool = False) -> None:
     if not COMMIT.fullmatch(commit):
         raise ValueError("invalid expected commit")
     if {p.name for p in directory.iterdir()} != {
@@ -36,9 +36,13 @@ def verify_inventory(directory: Path, commit: str) -> None:
         "schema_version", "commit", "release_authorized", "binding", "images",
     }:
         raise ValueError("invalid manifest")
-    if (type(manifest["schema_version"]) is not int or manifest["schema_version"] != 1
+    version = manifest["schema_version"]
+    bindings = {1: "local_docker_image_id_unattested",
+                2: "local_docker_id_and_platform_config_unattested"}
+    if (type(version) is not int or version not in bindings
+            or (require_config and version != 2)
             or manifest["commit"] != commit or manifest["release_authorized"] is not False
-            or manifest["binding"] != "local_docker_image_id_unattested"):
+            or manifest["binding"] != bindings[version]):
         raise ValueError("invalid manifest context")
     records = manifest["images"]
     if not isinstance(records, list) or len(records) != len(IMAGES):
@@ -46,9 +50,10 @@ def verify_inventory(directory: Path, commit: str) -> None:
     expected = {tag: (key, package) for key, (tag, package) in IMAGES.items()}
     seen = set()
     for record in records:
-        if not isinstance(record, dict) or set(record) != {
-            "image", "local_image_id", "file", "sha256", "component_count",
-        }:
+        fields = {"image", "local_image_id", "file", "sha256", "component_count"}
+        if version == 2:
+            fields.add("config_digest")
+        if not isinstance(record, dict) or set(record) != fields:
             raise ValueError("invalid image record")
         tag = record["image"]
         if not isinstance(tag, str) or tag not in expected or tag in seen:
@@ -61,6 +66,9 @@ def verify_inventory(directory: Path, commit: str) -> None:
             record["local_image_id"]
         ):
             raise ValueError("invalid local image ID")
+        if version == 2 and (not isinstance(record["config_digest"], str)
+                             or not IMAGE_ID.fullmatch(record["config_digest"])):
+            raise ValueError("invalid platform config digest")
         digest = record["sha256"]
         if not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest):
             raise ValueError("invalid hash")

@@ -382,6 +382,31 @@ The platform-specific publication fix still requires a live run.
 Repeated upstream package rollover demonstrates the need for a reviewed
 immutable package snapshot strategy; it is not implemented here.
 
+### Third manual attempt and config identity correction
+
+Run 49878178207 passed all six prerequisites, verified the loaded platforms,
+pushed the API single-platform manifest and fetched it by digest. Validation
+failed because its config digest differed from the signed local Docker ID.
+No Web publication, image signature or provenance was reached. Partial API
+candidates remain unapproved. Docker containerd stores can identify images
+by their index or manifest digest instead of the configuration digest; this
+is a plausible explanation, not independent proof of the original mismatch.
+
+Inventory schema v2 records both the local Docker ID and SHA-256 of the
+exact linux/amd64 config bytes from a platform-specific Docker save archive.
+The config parser reads bounded regular members without extracting files,
+checks the digest-addressed name, platform and rootfs diff IDs. Generation
+retains local-ID checks around export and Trivy inventory. The signed
+manifest binds the config digest. Publication requires v2, checks both
+loaded IDs and config digests before pushing either image, compares the
+registry manifest's config digest to the signed config digest, and repeats
+config hashing after pulling the immutable registry digest. It does not
+compare an index ID to a config digest or a platform manifest ID. Historical
+v1 inventory verification is retained for audit only, never publication.
+Archive format and Docker API interoperability must be proven by CI and
+a new protected-main manual run. No security gate, registry signature or
+provenance requirement is waived.
+
 ## Acceptance
 
 - Clean checkout installs without modifying lockfiles.
