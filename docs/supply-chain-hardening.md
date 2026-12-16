@@ -366,6 +366,22 @@ checks are unchanged. No fallback to a different platform or index is
 allowed. A fresh full CI and protected-main live run are required.
 Other architectures are not authorized by this increment.
 
+### December 16 Alpine package rollover during registry fix
+
+PR #146 run 49875800039 passed all four non-Docker jobs and built the
+API, but Web image build failed in apk resolution: its repository offered
+BusyBox and ssl_client 1.37.0-r34 instead of the pinned 1.37.0-r32.
+The resolver also reported the installed busybox-binsh dependency.
+Both runtime Dockerfiles now pin the observed newer versions to keep
+the shared package policy consistent. Other pins and base-image digests
+are unchanged. Matching transitive dependency availability and successful
+resolution for both images still require CI. The strict HIGH/CRITICAL
+gates remain unchanged; this change is not proof of a clean scan.
+No unrestricted upgrade, fallback, exemption or registry release is added.
+The platform-specific publication fix still requires a live run.
+Repeated upstream package rollover demonstrates the need for a reviewed
+immutable package snapshot strategy; it is not implemented here.
+
 ## Acceptance
 
 - Clean checkout installs without modifying lockfiles.

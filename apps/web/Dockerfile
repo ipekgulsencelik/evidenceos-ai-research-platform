@@ -12,7 +12,7 @@ ENV HOSTNAME=0.0.0.0
 ENV PORT=3000
 # Explicit security patch versions reported by Trivy (Alpine 3.24).
 RUN apk add --no-cache --upgrade \
-    busybox=1.37.0-r32 ssl_client=1.37.0-r32 \
+    busybox=1.37.0-r34 ssl_client=1.37.0-r34 \
     libcrypto3=3.5.10-r0 libssl3=3.5.10-r0
 # The standalone server needs Node, not the package managers bundled in the base.
 RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
