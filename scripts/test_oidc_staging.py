@@ -98,7 +98,12 @@ class IsolatedOidcStagingTests(unittest.TestCase):
         self.assertIn("127.0.0.1:8443:8443", config)
         self.assertIn("EVIDENCEOS_SECURITY_MODE: oidc", config)
         self.assertIn("EVIDENCEOS_APP_ENV: test", config)
-        self.assertIn("quay.io/keycloak/keycloak:26.8.2", config)
+        # The official Keycloak image on an exact 26.x release. Dependabot
+        # refreshes the patch version, so do not pin the test to one of them.
+        self.assertRegex(
+            config,
+            r"(?m)^    image: quay\.io/keycloak/keycloak:26\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)$",
+        )
         # Keycloak's import checks the filename against the realm name.
         # Retain the existing *host* source so previously generated secrets
         # and TLS files remain valid after a simple git pull/recreate.
