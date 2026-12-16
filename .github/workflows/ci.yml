@@ -271,16 +271,7 @@ jobs:
             exit 1
           fi
       - name: Build API image
-        run: |
-          # Experiment only: resolve official image index once and build by digest.
-          tag=python:3.12-alpine3.24
-          digest=$(docker buildx imagetools inspect "$tag" | awk '/^Digest:/ {print $2; exit}')
-          if ! [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]; then
-            echo "Could not resolve official Python image digest" >&2
-            exit 1
-          fi
-          echo "API Alpine candidate base: $tag@$digest"
-          docker build --build-arg "PYTHON_BASE=$tag@$digest" -t evidenceos-api:ci apps/api
+        run: docker build -t evidenceos-api:ci apps/api
       - name: API runtime user cannot modify installed code
         run: |
           docker run --rm --network none \
@@ -296,7 +287,7 @@ jobs:
             for path in /app /app/src /app/.venv /app/.venv/bin /app/migrations; do
               if [ -w "$path" ]; then echo "$path is writable by the runtime user" >&2; exit 1; fi
             done
-            /app/.venv/bin/python -c "import os; assert not any(os.access(os.path.join(root, name), os.W_OK) for root, dirs, files in os.walk(chr(47) + chr(97) + chr(112) + chr(112)) for name in dirs + files)"
+            /app/.venv/bin/python -c "import os; assert not any(os.access(os.path.join(root, name), os.W_OK) for root, dirs, files in os.walk(os.getcwd()) for name in dirs + files)"
             /app/.venv/bin/python -c "import evidenceos.presentation.api.app"'
       - name: Profile built API image within isolated resource limits
         run: |

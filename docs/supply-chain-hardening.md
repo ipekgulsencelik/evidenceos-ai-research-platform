@@ -175,8 +175,26 @@ digest must be committed before adoption in #138. The candidate keeps
 the non-root UID, removes uv from runtime, uses the verified Alpine
 package version constraints, and checks file writability using Python
 instead of GNU find. All existing integration, resource and Trivy gates
-remain required. The normal Compose build is not supported until a
-literal base reference is restored. No production release authorization.
+remain required. No production release authorization.
+
+### Alpine candidate verification and pinned follow-up
+
+Run 49856689300 passed all four non-Docker jobs and all pre-scan Docker
+functional checks, including PostgreSQL migration, Redis admission,
+HTTP/resource and full-stack workload checks. The Web scan passed.
+The Alpine API scan reported 19 HIGH / 0 CRITICAL, down from 49 HIGH
+on Debian. The 19 findings are in krb5-libs and sqlite-libs with fixed
+versions listed in the scanner report.
+
+The official Python image index resolved during that run is now pinned
+literally in the Dockerfile: `python:3.12-alpine3.24@sha256:c5ba3deef00c7758561a0f03c26f44f10589263d40e732b8748e0d1f38f6dd89`.
+The experimental build argument is removed, restoring normal Docker
+and Compose build entry points. Direct package constraints for
+krb5-libs=1.22.3-r0 and sqlite-libs=3.54.1-r0 are added. Registry
+resolution was observed in CI, not independently attested. The new
+locked candidate requires a complete fresh CI run; neither patched
+package availability nor a clean scan is assumed. No CVE ignores,
+severity changes or release approval.
 
 ## Acceptance
 
