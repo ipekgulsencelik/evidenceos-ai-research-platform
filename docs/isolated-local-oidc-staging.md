@@ -7,7 +7,7 @@ separate Compose project, PostgreSQL volume, Redis instance and Keycloak
 realm. Existing `compose.yaml`, root `.env`, API port 8001, web port 3001,
 and research data are never modified by these commands.
 
-The Keycloak image is the official, pinned `26.8.2` release; it runs in
+The Keycloak image is the official, pinned `26.8.3` release; it runs in
 development mode bound to a localhost-only published port. Its data is not
 production grade, and test credentials are kept only in untracked local files.
 
