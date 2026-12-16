@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ClipboardList, CircleAlert, History, Save } from "lucide-react";
+import { ClipboardList, CircleExclamationPoint, RotateCcwClock, Save } from "lucide-react";
 
 import {
   defaultQualityDraft, DIMENSION_LABELS, hasUnverifiedJudgment, QualitySelectionGuard,
@@ -234,7 +234,7 @@ export function ResearchQualityBias({ projectId, entries }: Props) {
       </select>
       {loading && <p role="status" className="panel-subtitle">Loading checklist and latest reviews…</p>}
       {notice && <p role="status" className="quality-notice">{notice}</p>}
-      {error && <p role="alert" className="alert"><CircleAlert size={15} /> {error}</p>}
+      {error && <p role="alert" className="alert"><CircleExclamationPoint size={15} /> {error}</p>}
       {checklist && checklist.project_id === projectId && checklist.entry_id === entryId && (
         <div className="quality-content">
           <p className="review-caveat">{checklist.caveat}</p>
@@ -310,7 +310,7 @@ export function ResearchQualityBias({ projectId, entries }: Props) {
           <div className="quality-history">
             <button type="button" className="secondary-btn" disabled={historyLoading}
               onClick={() => { void loadHistory(); }}>
-              <History size={15} />{historyLoading ? "Loading…" : "View saved review history"}
+              <RotateCcwClock size={15} />{historyLoading ? "Loading…" : "View saved review history"}
             </button>
             {history && (
               <div className="quality-history-list">

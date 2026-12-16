@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { ArrowRight, CheckCircle2, CircleAlert, LoaderCircle, Plus, Trash2 } from "lucide-react";
+import { ArrowRight, CircleCheck, CircleExclamationPoint, LoaderCircle, Plus, Trash } from "lucide-react";
 
 import { ScientificLiteratureIntelligence } from "@/components/scientific-literature-intelligence";
 import type { AcademicWork } from "@/lib/academic";
@@ -166,7 +166,7 @@ export function EvidenceReview({
                 {sources.length > 1 && <button className="secondary-btn" type="button"
                   onClick={() => setSources((items) =>
                     items.filter((item) => item.localId !== source.localId))}>
-                  <Trash2 size={14} /> Remove
+                  <Trash size={14} /> Remove
                 </button>}
               </div>
               <label className="field-label" htmlFor={"title-" + source.localId}>Publication title</label>
@@ -188,12 +188,12 @@ export function EvidenceReview({
             <button className="secondary-btn" type="button" onClick={addSource}
               disabled={sources.length >= 3}><Plus size={14} /> Add passage</button>
             <button type="submit" className="primary-btn" disabled={busy}>
-              {busy ? <LoaderCircle className="spinner" size={15} /> : <CheckCircle2 size={15} />}
+              {busy ? <LoaderCircle className="spinner" size={15} /> : <CircleCheck size={15} />}
               {busy ? "Assessing…" : "Assess claim"} <ArrowRight size={14} />
             </button>
           </div>
         </form>
-        {error && <div role="alert" className="alert"><CircleAlert size={15} /> {error}</div>}
+        {error && <div role="alert" className="alert"><CircleExclamationPoint size={15} /> {error}</div>}
         {report && <div className="review-report" aria-live="polite">
           <h4>Initial evidence assessment <small>{report.model}</small></h4>
           {report.rows.map((row) => (

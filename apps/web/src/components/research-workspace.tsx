@@ -6,9 +6,9 @@ import {
   BookMarked,
   BookOpenText,
   Check,
-  CheckCircle2,
+  CircleCheck,
   ChevronRight,
-  CircleAlert,
+  CircleExclamationPoint,
   ClipboardCheck,
   ExternalLink,
   FileSearch,
@@ -130,7 +130,7 @@ function VerificationResult({ check }: { check: CitationCheck }) {
   const url = check.metadata ? safeExternalUrl(check.metadata.source_url) : undefined;
   return (
     <div className={`result-box ${verified ? "" : mismatch ? "warning" : "neutral"}`} role="status">
-      <div className="result-heading">{verified ? <CheckCircle2 size={16} /> : <CircleAlert size={16} />}{title}</div>
+      <div className="result-heading">{verified ? <CircleCheck size={16} /> : <CircleExclamationPoint size={16} />}{title}</div>
       <p className="result-description">{description}</p>
       {check.metadata && (
         <div style={{ marginTop: 13, fontSize: 12, color: "#355662", lineHeight: 1.65 }}>
@@ -262,7 +262,7 @@ export function ResearchWorkspace() {
               </div>
             </form>
             <p className="hint-line"><Info size={12} /> Search is live and requires an OpenAlex API key in your local backend settings.</p>
-            {searchError && <div role="alert" className="alert"><CircleAlert size={16} style={{ flexShrink: 0 }} />{searchError}</div>}
+            {searchError && <div role="alert" className="alert"><CircleExclamationPoint size={16} style={{ flexShrink: 0 }} />{searchError}</div>}
           </section>
           <div className="dashboard-grid">
             <section aria-labelledby="results-heading">
@@ -287,7 +287,7 @@ export function ResearchWorkspace() {
                   <input className="field" id="expected-title" placeholder="Article title to compare" value={expectedTitle} maxLength={500} onChange={(e) => { verifyController.current?.abort(); setExpectedTitle(e.target.value); setCheck(null); setVerifyState("idle"); setVerifyError(null); setCollectionMessage(""); }} />
                   <button className="primary-btn" type="submit" disabled={verifyState === "loading"} style={{ width: "100%", marginTop: 19 }}>{verifyState === "loading" ? <LoaderCircle size={16} className="spinner" /> : <ShieldCheck size={16} />}{verifyState === "loading" ? "Checking DOI…" : "Verify citation"}<ArrowRight size={15} /></button>
                 </form>
-                {verifyError && <div role="alert" className="alert"><CircleAlert size={16} style={{ flexShrink: 0 }} />{verifyError}</div>}
+                {verifyError && <div role="alert" className="alert"><CircleExclamationPoint size={16} style={{ flexShrink: 0 }} />{verifyError}</div>}
                 {verifyState === "success" && check && <VerificationResult check={check} />}
                 {verifyState === "success" && check && citationWork && <JournalCitationPreviewPanel work={citationWork} check={check} onAdd={addToCollection} />}
                 {collectionMessage && <p role="status">{collectionMessage}</p>}

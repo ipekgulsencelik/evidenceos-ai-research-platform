@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CircleAlert, Download } from "lucide-react";
+import { CircleExclamationPoint, Download } from "lucide-react";
 
 import {
   FACETS, REJECTION_MESSAGES, selectMatrixRows,
@@ -36,7 +36,7 @@ function EvidenceCell({ row }: { row: MatrixRow }) {
     const reason = finding.rejection_reason;
     return (
       <div className="literature-rejection">
-        <span className="literature-invalid"><CircleAlert size={14} /> Quotation rejected</span>
+        <span className="literature-invalid"><CircleExclamationPoint size={14} /> Quotation rejected</span>
         <p>{reason ? REJECTION_MESSAGES[reason] : "Source verification failed."}</p>
         <p className="literature-subnote">
           The model text was discarded; inspect the original PDF before entering a correction.

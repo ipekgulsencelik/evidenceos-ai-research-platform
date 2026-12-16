@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { BookOpen, CircleAlert, FileSearch, LoaderCircle, Save } from "lucide-react";
+import { BookOpen, CircleExclamationPoint, FileSearch, LoaderCircle, Save } from "lucide-react";
 import { SemanticGapIntelligence } from "@/components/semantic-gap-intelligence";
 import { MethodologyIntelligence } from "@/components/methodology-intelligence";
 import { ResearchQualityBias } from "@/components/research-quality-bias";
@@ -214,7 +214,7 @@ export function ResearchLibrary({ projectId, refreshToken }: Props) {
         </label>
       </div>
       {busy && <p role="status">Loading project library…</p>}
-      {error && <p role="alert" className="alert"><CircleAlert size={15} />{error}</p>}
+      {error && <p role="alert" className="alert"><CircleExclamationPoint size={15} />{error}</p>}
       {notice && <p role="status" className="research-library-notice">{notice}</p>}
       {!busy && <p className="panel-subtitle">
         Showing {shown.length} of {items.length} loaded saved analyses.

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
-import { CheckCircle2, CircleAlert, FileText, LoaderCircle } from "lucide-react";
+import { CircleCheck, CircleExclamationPoint, FileText, LoaderCircle } from "lucide-react";
 import { LiteratureReviewMatrix } from "@/components/literature-review-matrix";
 import { ResearchProjectPicker } from "@/components/research-project-picker";
 import { ResearchLibrary } from "@/components/research-library";
@@ -285,11 +285,11 @@ export function ScientificLiteratureIntelligence() {
           extracts to Groq for preliminary scientific literature analysis.</span>
         </label>
         <button className="primary-btn" type="submit" disabled={busy}>
-          {busy ? <LoaderCircle size={16} className="spinner" /> : <CheckCircle2 size={16} />}
+          {busy ? <LoaderCircle size={16} className="spinner" /> : <CircleCheck size={16} />}
           {busy ? "Extracting research fields…" : "Analyze document with AI"}
         </button>
       </form>
-      {error && <p className="alert" role="alert"><CircleAlert size={16} />{error}</p>}
+      {error && <p className="alert" role="alert"><CircleExclamationPoint size={16} />{error}</p>}
 
       {profiles.length > 0 && (
         <LiteratureReviewMatrix
