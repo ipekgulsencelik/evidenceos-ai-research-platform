@@ -135,6 +135,7 @@ class SQLiteSignedWebhookReceiver:
             or not isinstance(idempotency_key, str)
             or _EVENT_ID.fullmatch(idempotency_key) is None
             or not isinstance(signature, str)
+            or not signature.isascii()
             or len(signature) != 71
             or not signature.startswith("sha256=")
         ):

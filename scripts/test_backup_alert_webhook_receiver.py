@@ -147,6 +147,15 @@ class SignedReceiverTests(unittest.TestCase):
                     ).status,
                     400,
                 )
+                # A non-ASCII signature of the right length is a bad request,
+                # not an unhandled TypeError from hmac.compare_digest.
+                self.assertEqual(
+                    receiver.receive(
+                        body=body, signature="sha256=" + "\u00e9" * 64,
+                        idempotency_key=EVENT_ID,
+                    ).status,
+                    400,
+                )
                 self.assertEqual(
                     signed_call(receiver, body, event_id="path/secret").status,
                     400,

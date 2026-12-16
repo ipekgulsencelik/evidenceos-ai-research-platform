@@ -27,6 +27,17 @@ CLIENT_ID = "evidenceos-web-staging"
 POST_LOGOUT_RETURN = ORIGIN + "/signed-out"
 
 
+def _write_private(path: Path, text: str) -> None:
+    """Create a new file readable only by the owner; never widen an existing one.
+
+    The mode is applied at creation (O_EXCL), so the secret is never briefly
+    readable by other local users before a later chmod.
+    """
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as handle:
+        handle.write(text)
+
+
 def realm_config(client_secret: str, password_a: str, password_b: str) -> dict:
     return {
         "realm": "evidenceos-staging",
@@ -139,9 +150,7 @@ def main() -> int:
         admin_password = secrets.token_urlsafe(36)
         session_key = base64.urlsafe_b64encode(secrets.token_bytes(32)).decode().rstrip("=")
         realm = realm_config(client_secret, password_a, password_b)
-        (RUNTIME / "evidenceos-realm.json").write_text(
-            json.dumps(realm, indent=2) + "\n", encoding="utf-8",
-        )
+        _write_private(RUNTIME / "evidenceos-realm.json", json.dumps(realm, indent=2) + "\n")
         lines = [
             "# TEST ONLY. Keep this file untracked; do not copy into root .env.",
             "STAGING_POSTGRES_PASSWORD=" + database_password,
@@ -155,10 +164,8 @@ def main() -> int:
             "EVIDENCEOS_E2E_USER_B=e2e-member",
             "EVIDENCEOS_E2E_PASSWORD_B=" + password_b,
         ]
-        ENV_FILE.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        _write_private(ENV_FILE, "\n".join(lines) + "\n")
         if os.name == "posix":
-            os.chmod(ENV_FILE, 0o600)
-            os.chmod(RUNTIME / "evidenceos-realm.json", 0o600)
             os.chmod(RUNTIME / "idp-key.pem", 0o600)
     except Exception:
         # Never leave an incomplete staging secret on disk after failure.

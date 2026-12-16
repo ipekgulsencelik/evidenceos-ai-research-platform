@@ -32,9 +32,10 @@ def validate_image_metadata(tag: str, image: object) -> list[str]:
         return sorted(errors + ["image.missing_config"])
 
     user = config.get("User")
-    if not isinstance(user, str) or not user or user.lower() in {
-        "root", "0", "0:0", "root:root",
-    } or user.split(":", 1)[0] == "0":
+    # Only the user part decides: "root:<group>" and "0:<group>" are root.
+    if not isinstance(user, str) or not user or user.split(":", 1)[0].strip().lower() in {
+        "", "root", "0",
+    }:
         errors.append("image.root_user")
 
     ports = config.get("ExposedPorts")
