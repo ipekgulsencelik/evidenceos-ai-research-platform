@@ -3,6 +3,12 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
+    inputs:
+      publish_candidate:
+        description: 'Publish signed candidate images to GHCR (protected main only; no deployment)'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -180,8 +186,17 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       sbom_artifact_name: ${{ steps.sbom_name.outputs.name }}
+      image_archive_name: ${{ steps.image_archive.outputs.name }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Validate manual candidate publication policy
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_candidate
+        env:
+          REF_PROTECTED: ${{ github.ref_protected }}
+        run: |
+          test "$GITHUB_REF" = refs/heads/main
+          test "$GITHUB_REPOSITORY" = ipekgulsencelik/evidenceos-ai-research-platform
+          test "$REF_PROTECTED" = true
       - name: Validate Compose and protected Redis service
         run: |
           cp .env.example .env
@@ -394,6 +409,7 @@ jobs:
           python -m unittest discover -s scripts -p 'test_generate_ci_sboms.py' -v
           python scripts/generate_ci_sboms.py "$RUNNER_TEMP/evidenceos-sboms"
           python -m unittest discover -s scripts -p 'test_verify_ci_sboms.py' -v
+          python -m unittest discover -s scripts -p 'test_publish_registry_candidates.py' -v
           python scripts/verify_ci_sboms.py "$RUNNER_TEMP/evidenceos-sboms"
       - name: Record inventory artifact name
         id: sbom_name
@@ -410,10 +426,28 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+      - name: Export the tested image pair for manual publication only
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_candidate && github.ref == 'refs/heads/main' && github.repository == 'ipekgulsencelik/evidenceos-ai-research-platform'
+        id: image_archive
+        run: |
+          docker save evidenceos-api:ci evidenceos-web:ci | gzip -1 > "$RUNNER_TEMP/tested-images.tar.gz"
+          echo "name=evidenceos-tested-images-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+      - name: Upload tested image archive
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_candidate && github.ref == 'refs/heads/main' && github.repository == 'ipekgulsencelik/evidenceos-ai-research-platform'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ${{ steps.image_archive.outputs.name }}
+          path: ${{ runner.temp }}/tested-images.tar.gz
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7
+
   sign-sbom:
     # Never grant OIDC signing credentials to pull requests.
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'ipekgulsencelik/evidenceos-ai-research-platform'
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' && github.repository == 'ipekgulsencelik/evidenceos-ai-research-platform'
     needs: [quality, postgres-integration, python-dependency-audit, web, docker]
+    outputs:
+      signed_artifact_name: ${{ steps.signed_name.outputs.name }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -443,10 +477,13 @@ jobs:
             --certificate-github-workflow-sha "$GITHUB_SHA" \
             "$dir/manifest.json"
           python scripts/verify_ci_sboms.py "$dir"
+      - name: Record signed inventory artifact name
+        id: signed_name
+        run: echo "name=evidenceos-signed-sboms-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
       - name: Upload signed inventory and Sigstore verification bundle
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: evidenceos-signed-sboms-${{ github.run_id }}-${{ github.run_attempt }}
+          name: ${{ steps.signed_name.outputs.name }}
           path: |
             ${{ runner.temp }}/evidenceos-sboms/api.cdx.json
             ${{ runner.temp }}/evidenceos-sboms/web.cdx.json
@@ -454,3 +491,91 @@ jobs:
             ${{ runner.temp }}/manifest.sigstore.json
           if-no-files-found: error
           retention-days: 30
+
+  publish-candidate:
+    if: github.event_name == 'workflow_dispatch' && inputs.publish_candidate && github.ref == 'refs/heads/main' && github.repository == 'ipekgulsencelik/evidenceos-ai-research-platform'
+    needs: [docker, sign-sbom]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    steps:
+      - name: Refuse unprotected main
+        env:
+          REF_PROTECTED: ${{ github.ref_protected }}
+        run: test "$REF_PROTECTED" = true
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: ${{ needs.docker.outputs.image_archive_name }}
+          path: ${{ runner.temp }}/image-archive
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: ${{ needs.sign-sbom.outputs.signed_artifact_name }}
+          path: ${{ runner.temp }}/signed-evidence
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          cosign-release: 'v3.1.6'
+      - name: Verify signed evidence and load tested images
+        run: |
+          dir="$RUNNER_TEMP/signed-evidence"
+          cosign verify-blob --bundle "$dir/manifest.sigstore.json" \
+            --certificate-identity "https://github.com/ipekgulsencelik/evidenceos-ai-research-platform/.github/workflows/ci.yml@refs/heads/main" \
+            --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
+            --certificate-github-workflow-sha "$GITHUB_SHA" "$dir/evidenceos-sboms/manifest.json"
+          python scripts/verify_ci_sboms.py "$dir/evidenceos-sboms"
+          docker load --input "$RUNNER_TEMP/image-archive/tested-images.tar.gz"
+      - name: Authenticate to GHCR
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: printf '%s' "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+      - name: Publish candidates and verify registry config binding
+        id: publish
+        env:
+          REF_PROTECTED: ${{ github.ref_protected }}
+        run: python scripts/publish_registry_candidates.py "$RUNNER_TEMP/signed-evidence/evidenceos-sboms"
+      - name: Sign and verify both registry image digests
+        env:
+          API_DIGEST: ${{ steps.publish.outputs.api_digest }}
+          WEB_DIGEST: ${{ steps.publish.outputs.web_digest }}
+        run: |
+          for ref in "ghcr.io/ipekgulsencelik/evidenceos-api@$API_DIGEST" "ghcr.io/ipekgulsencelik/evidenceos-web@$WEB_DIGEST"; do
+            cosign sign --yes --oidc-provider github-actions "$ref"
+            cosign verify --certificate-identity "https://github.com/ipekgulsencelik/evidenceos-ai-research-platform/.github/workflows/ci.yml@refs/heads/main" \
+              --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
+              --certificate-github-workflow-sha "$GITHUB_SHA" "$ref"
+          done
+      - name: Attest API build provenance
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ghcr.io/ipekgulsencelik/evidenceos-api
+          subject-digest: ${{ steps.publish.outputs.api_digest }}
+          push-to-registry: true
+          create-storage-record: false
+      - name: Attest Web build provenance
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ghcr.io/ipekgulsencelik/evidenceos-web
+          subject-digest: ${{ steps.publish.outputs.web_digest }}
+          push-to-registry: true
+          create-storage-record: false
+      - name: Verify SLSA provenance with expected source and workflow
+        env:
+          GH_TOKEN: ${{ github.token }}
+          API_DIGEST: ${{ steps.publish.outputs.api_digest }}
+          WEB_DIGEST: ${{ steps.publish.outputs.web_digest }}
+        run: |
+          for ref in "ghcr.io/ipekgulsencelik/evidenceos-api@$API_DIGEST" "ghcr.io/ipekgulsencelik/evidenceos-web@$WEB_DIGEST"; do
+            gh attestation verify "oci://$ref" --repo "$GITHUB_REPOSITORY" \
+              --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/ci.yml" \
+              --source-ref refs/heads/main --source-digest "$GITHUB_SHA" \
+              --predicate-type https://slsa.dev/provenance/v1 --deny-self-hosted-runners
+          done
+      - name: Logout of GHCR
+        if: always()
+        run: docker logout ghcr.io

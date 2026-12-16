@@ -1,0 +1,100 @@
+"""Bind a candidate registry manifest to the tested local image config ID."""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+import re
+import subprocess
+import sys
+
+from generate_ci_sboms import IMAGE_ID, IMAGES, image_id
+from verify_ci_sboms import verify_inventory
+
+REPOSITORY = "ghcr.io/ipekgulsencelik/evidenceos-"
+MEDIA_TYPES = {
+    "application/vnd.oci.image.manifest.v1+json",
+    "application/vnd.docker.distribution.manifest.v2+json",
+}
+
+
+def validate_registry_manifest(manifest: object, local_id: str) -> None:
+    if not IMAGE_ID.fullmatch(local_id):
+        raise ValueError("invalid local ID")
+    if not isinstance(manifest, dict) or manifest.get("schemaVersion") != 2:
+        raise ValueError("invalid registry manifest")
+    if manifest.get("mediaType") not in MEDIA_TYPES:
+        raise ValueError("expected single-platform image manifest")
+    config = manifest.get("config")
+    if not isinstance(config, dict) or config.get("digest") != local_id:
+        raise ValueError("registry config does not match tested image")
+    layers = manifest.get("layers")
+    if not isinstance(layers, list) or not layers:
+        raise ValueError("missing layers")
+    for layer in layers:
+        if not isinstance(layer, dict) or not isinstance(layer.get("digest"), str):
+            raise ValueError("invalid layer descriptor")
+        if not IMAGE_ID.fullmatch(layer["digest"]):
+            raise ValueError("invalid layer digest")
+
+
+def parse_push_digest(output: str) -> str:
+    values = re.findall(r"(?m)^\S+: digest: (sha256:[0-9a-f]{64}) size: [0-9]+\s*$", output)
+    if len(values) != 1:
+        raise ValueError("expected exactly one registry push digest")
+    return values[0]
+
+
+def run(args: list[str], timeout: int = 120) -> str:
+    return subprocess.run(args, check=True, text=True, stdout=subprocess.PIPE,
+                          timeout=timeout).stdout
+
+
+def main() -> int:
+    import os
+    if len(sys.argv) != 2:
+        return 2
+    directory = Path(sys.argv[1])
+    commit = os.environ.get("GITHUB_SHA", "")
+    run_id = os.environ.get("GITHUB_RUN_ID", "")
+    attempt = os.environ.get("GITHUB_RUN_ATTEMPT", "")
+    if (os.environ.get("GITHUB_EVENT_NAME") != "workflow_dispatch"
+            or os.environ.get("GITHUB_REF") != "refs/heads/main"
+            or os.environ.get("GITHUB_REPOSITORY") != "ipekgulsencelik/evidenceos-ai-research-platform"
+            or os.environ.get("REF_PROTECTED") != "true"
+            or not re.fullmatch(r"[1-9][0-9]*", run_id)
+            or not re.fullmatch(r"[1-9][0-9]*", attempt)):
+        print("Registry publication policy rejected", file=sys.stderr)
+        return 1
+    try:
+        verify_inventory(directory, commit)
+        records = json.loads((directory / "manifest.json").read_bytes())["images"]
+        by_tag = {record["image"]: record["local_image_id"] for record in records}
+        # Verify both loaded images before publishing either one.
+        for tag, _ in IMAGES.values():
+            if image_id(tag) != by_tag[tag]:
+                raise ValueError("loaded image ID mismatch")
+        results = {}
+        for key, (tag, _) in IMAGES.items():
+            name = REPOSITORY + key
+            candidate = f"{name}:candidate-{commit}-{run_id}-{attempt}"
+            run(["docker", "tag", tag, candidate])
+            digest = parse_push_digest(run(["docker", "push", candidate], 600))
+            immutable = f"{name}@{digest}"
+            raw = run(["docker", "buildx", "imagetools", "inspect", "--raw", immutable])
+            validate_registry_manifest(json.loads(raw), by_tag[tag])
+            run(["docker", "pull", immutable], 600)
+            if image_id(immutable) != by_tag[tag]:
+                raise ValueError("registry pull ID mismatch")
+            results[key] = digest
+        with Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8") as stream:
+            for key, digest in results.items():
+                stream.write(f"{key}_digest={digest}\n")
+        print(json.dumps({"registry_digests": results, "release_authorized": False}))
+    except (OSError, ValueError, subprocess.SubprocessError, RecursionError):
+        print("Registry candidate publication or binding failed", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
