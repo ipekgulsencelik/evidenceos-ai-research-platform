@@ -26,6 +26,7 @@ dev = [
   "ruff>=0.9,<1.0",
   "mypy>=2.4,<3.0",
   "aiosqlite>=0.20,<1.0",
+  "httpx2>=2.18,<3.0",
 ]
 
 [build-system]
@@ -42,6 +43,9 @@ asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 addopts = "-ra --strict-markers"
 markers = ["integration: tests that exercise persistence adapters"]
+# Starlette's TestClient must run on httpx2; plain httpx is deprecated there
+# and will stop working. Fail instead of silently relying on it.
+filterwarnings = ["error::starlette.exceptions.StarletteDeprecationWarning"]
 
 [tool.ruff]
 line-length = 100

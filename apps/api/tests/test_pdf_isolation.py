@@ -125,19 +125,17 @@ def test_limits_are_validated(value: dict[str, float]) -> None:
 def test_http_maps_timeout_to_422_and_busy_to_503() -> None:
     app = create_app(Settings(app_env="test", database_url="postgresql+asyncpg://u:p@h/t"))
     app.state.pdf_extractor = extractor(timeout_seconds=1.0, worker=hanging_worker)
-    request = {
-        "files": {"file": ("paper.pdf", sample_pdf("Some text."), "application/pdf")},
-        "data": {"claim": "Chatbot use affects adolescent emotional wellbeing"},
-    }
+    files = {"file": ("paper.pdf", sample_pdf("Some text."), "application/pdf")}
+    data = {"claim": "Chatbot use affects adolescent emotional wellbeing"}
     with TestClient(app) as client:
-        slow = client.post("/api/v1/documents/retrieve-passages", **request)
+        slow = client.post("/api/v1/documents/retrieve-passages", files=files, data=data)
         assert slow.status_code == 422
         assert slow.json() == {"detail": "PDF could not be processed within the time limit"}
 
         busy_extractor = extractor(timeout_seconds=1.0, max_concurrency=1)
         busy_extractor._slots.acquire()
         app.state.pdf_extractor = busy_extractor
-        busy = client.post("/api/v1/documents/retrieve-passages", **request)
+        busy = client.post("/api/v1/documents/retrieve-passages", files=files, data=data)
         assert busy.status_code == 503
         assert busy.headers["retry-after"] == "5"
 
