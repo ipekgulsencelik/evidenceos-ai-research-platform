@@ -287,9 +287,7 @@ jobs:
             for path in /app /app/src /app/.venv /app/.venv/bin /app/migrations; do
               if [ -w "$path" ]; then echo "$path is writable by the runtime user" >&2; exit 1; fi
             done
-            if find /app -writable -print -quit | grep -q .; then
-              echo "a file under /app is writable by the runtime user" >&2; exit 1
-            fi
+            /app/.venv/bin/python -c "import os; assert not any(os.access(os.path.join(root, name), os.W_OK) for root, dirs, files in os.walk(os.getcwd()) for name in dirs + files)"
             /app/.venv/bin/python -c "import evidenceos.presentation.api.app"'
       - name: Profile built API image within isolated resource limits
         run: |
