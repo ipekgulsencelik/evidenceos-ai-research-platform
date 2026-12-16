@@ -386,3 +386,18 @@ jobs:
           format: table
           timeout: '8m0s'
           cache: 'false'
+
+      - name: Test and generate CycloneDX inventories for scanned local images
+        run: |
+          python -m unittest discover -s scripts -p 'test_generate_ci_sboms.py' -v
+          python scripts/generate_ci_sboms.py "$RUNNER_TEMP/evidenceos-sboms"
+      - name: Upload validated local image inventories
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: evidenceos-sboms-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/evidenceos-sboms/api.cdx.json
+            ${{ runner.temp }}/evidenceos-sboms/web.cdx.json
+            ${{ runner.temp }}/evidenceos-sboms/manifest.json
+          if-no-files-found: error
+          retention-days: 30

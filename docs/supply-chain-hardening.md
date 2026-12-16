@@ -214,15 +214,37 @@ jobs, including both Trivy image scans (0 HIGH / 0 CRITICAL each),
 with no exclusions. The final Alpine API candidate preserves the
 existing non-root, resource, HTTP, migration and full-stack gates.
 PR #140 was merged into the #138 integration branch, not main.
-A fresh #138 CI result is required before main merge.
+Integration run 49859080468 passed all five jobs and #138 merged into main
+at ea20ff66f1cbd762e6df91e8d0fd8b4627c2c099.
 
 The package count fell from 114 to 0 at this scan point; this does not
 mean the images are free of all vulnerabilities, or that future scans
 will remain clean. Direct OS version pins are not a full OS lockfile or
 repository snapshot. Registry provenance, artifact SBOMs, signed
 attestations, other platform builds and production acceptance remain open.
-Track the Debian alternative's remediation in issue #139; the adopted
-candidate uses Alpine instead.
+Issue #139 was closed after the Alpine alternative merged; this does not
+claim the Debian packages were patched.
+
+## A6: Local image CycloneDX inventories
+
+After both strict Trivy gates pass, the Docker job uses the already installed
+Trivy v0.70.0 to generate CycloneDX JSON inventories of the local API and Web
+image IDs. The generator verifies each tag still points to the same image,
+checks the container root, a bounded nonempty component list and expected
+OS/application packages (BusyBox and FastAPI/Next.js), then records the
+CI commit, local Docker image ID, component count and SHA-256 of each
+SBOM in a separate manifest. These checks are structural, not full
+CycloneDX schema validation or a proof of inventory completeness.
+
+Only the two SBOMs and manifest are uploaded, with 30-day retention,
+using a commit-pinned artifact action. Generation, validation or upload
+failure blocks the Docker job. No credentials or application data are
+intentionally included; package metadata is disclosed in CI artifacts.
+No registry publish, signing, or deployment is introduced. Local Docker
+image IDs are config digests, not registry manifest digests; this
+unsigned CI manifest is not a signed provenance attestation. Registry
+binding, independent schema validation and signed promotion evidence
+remain separate gates. Verify actual CI artifacts before acceptance.
 
 ## Acceptance
 
