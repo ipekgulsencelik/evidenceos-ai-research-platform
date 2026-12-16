@@ -44,9 +44,20 @@ def parse_push_digest(output: str) -> str:
     return values[0]
 
 
-def run(args: list[str], timeout: int = 120) -> str:
-    return subprocess.run(args, check=True, text=True, stdout=subprocess.PIPE,
-                          timeout=timeout).stdout
+def run(args: list[str], timeout: int = 120, *, stage: str) -> str:
+    # Stage labels are fixed by the caller. Never log command arguments,
+    # credentials, registry response bodies or captured stdout here.
+    print(f"Registry step: {stage}", file=sys.stderr, flush=True)
+    try:
+        return subprocess.run(args, check=True, text=True, stdout=subprocess.PIPE,
+                              timeout=timeout).stdout
+    except subprocess.CalledProcessError as exc:
+        print(f"Registry step failed: {stage} (exit {exc.returncode})",
+              file=sys.stderr, flush=True)
+        raise
+    except subprocess.TimeoutExpired:
+        print(f"Registry step timed out: {stage}", file=sys.stderr, flush=True)
+        raise
 
 
 def main() -> int:
@@ -77,12 +88,19 @@ def main() -> int:
         for key, (tag, _) in IMAGES.items():
             name = REPOSITORY + key
             candidate = f"{name}:candidate-{commit}-{run_id}-{attempt}"
-            run(["docker", "tag", tag, candidate])
-            digest = parse_push_digest(run(["docker", "push", candidate], 600))
+            run(["docker", "tag", tag, candidate], stage=f"{key}: tag")
+            output = run(["docker", "push", candidate], 600, stage=f"{key}: push")
+            print(f"Registry step: {key}: parse push digest", file=sys.stderr, flush=True)
+            digest = parse_push_digest(output)
             immutable = f"{name}@{digest}"
-            raw = run(["docker", "buildx", "imagetools", "inspect", "--raw", immutable])
+            raw = run(["docker", "buildx", "imagetools", "inspect", "--raw", immutable],
+                      stage=f"{key}: inspect immutable manifest")
+            print(f"Registry step: {key}: validate manifest binding",
+                  file=sys.stderr, flush=True)
             validate_registry_manifest(json.loads(raw), by_tag[tag])
-            run(["docker", "pull", immutable], 600)
+            run(["docker", "pull", immutable], 600, stage=f"{key}: pull immutable digest")
+            print(f"Registry step: {key}: validate pulled config ID",
+                  file=sys.stderr, flush=True)
             if image_id(immutable) != by_tag[tag]:
                 raise ValueError("registry pull ID mismatch")
             results[key] = digest

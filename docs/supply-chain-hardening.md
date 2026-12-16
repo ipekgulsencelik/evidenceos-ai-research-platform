@@ -289,9 +289,13 @@ signing. Independent artifact download verification is still open.
 CI now offers a manual workflow_dispatch input publish_candidate (default
 false). Only the canonical repository's protected main ref is eligible;
 the Docker job fails if an explicit publication request violates this
-policy. Branch protection is currently off, so publication is blocked
-until the maintainer enables and verifies the ruleset. A protected-ref
-flag alone does not prove the intended ruleset requirements.
+policy. Repository ruleset 29722919 was verified active on 2026-12-16:
+default branch, PR-only changes, conversation resolution, strict up-to-date
+checks (quality, postgres-integration, python-dependency-audit, web, docker),
+deletion and force-push restrictions, no bypass actors. Independent approval
+count remains zero for the single-maintainer workflow. A protected-ref flag
+alone does not prove these requirements; a blocked-merge acceptance test
+remains open.
 
 After the existing tests and scans, only an eligible manual run exports
 the exact locally tested images (7-day artifact retention). The separate
@@ -315,6 +319,27 @@ from unsuccessful runs. Registry access, permissions, artifact layout,
 signature and provenance interoperability require a real manual run.
 No registry-bound SBOM attestation or production admission controller is
 added in this increment. No manual publication is initiated by this PR.
+
+### First live registry attempt and diagnostic follow-up
+
+Manual run 49869823561 passed the six prerequisite jobs, verified the
+signed evidence, loaded the tested images and authenticated to GHCR.
+The publication step failed with registry "denied"; signing and SLSA
+attestation steps were skipped. The maintainer observed an API package
+associated with the repository, publicly visible with no tagged versions,
+and Actions access already set to Admin for this repository. The Web package
+was not listed. Treat any partial artifacts as unapproved. The exact
+failing Docker operation and root cause remain unverified.
+
+The diagnostic follow-up adds fixed per-image operation labels to the
+publication script, including push, digest parsing, immutable manifest
+inspection and pull, and reports subprocess failure/timeout without
+printing captured stdout or command arguments. Existing Docker stderr is
+unchanged. No authentication scope, branch policy, package visibility,
+binding checks or failure behavior is relaxed. Offline regression tests
+cover failed and timed-out subprocess diagnostics. A new protected-main
+manual run after successful CI is required; no automatic retry or release
+promotion is introduced.
 
 ## Acceptance
 
