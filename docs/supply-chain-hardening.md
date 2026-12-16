@@ -407,6 +407,19 @@ Archive format and Docker API interoperability must be proven by CI and
 a new protected-main manual run. No security gate, registry signature or
 provenance requirement is waived.
 
+## Verified live registry candidates — 2026-12-16
+
+[Manual CI run 49881988799, attempt 1](https://github.com/ipekgulsencelik/evidenceos-ai-research-platform/actions/runs/49881988799) completed successfully (all seven jobs) on protected main commit `3cb027c0afa3cdea54b704fbbcf01e8637af3138`. Both linux/amd64 candidates were pushed, their immutable single-platform manifests matched the signed v2 configuration digests, and the pulled configurations matched again. Cosign keyless signing and verification passed for both registry digests using the expected workflow identity, OIDC issuer and source SHA. GitHub's SLSA v1 provenance generation and gh attestation verification passed for both subjects with expected repository, workflow, source ref, source SHA and hosted runner constraints.
+
+| Subject | Immutable digest | Attestation |
+| --- | --- | --- |
+| ghcr.io/ipekgulsencelik/evidenceos-api | sha256:785d468944661b41974425b8b184665745cd1f8d98ca312d38881b17e46549a5 | [82433807](https://github.com/ipekgulsencelik/evidenceos-ai-research-platform/attestations/82433807) |
+| ghcr.io/ipekgulsencelik/evidenceos-web | sha256:9b6298b92379ff2954e8e9d4dc988125c490423a455b609e5c55850a3ee406f3 | [82433867](https://github.com/ipekgulsencelik/evidenceos-ai-research-platform/attestations/82433867) |
+
+Signed inventory artifact 17040040572 (ZIP digest sha256:515d18dc55c8c88954529dd7240fafe0294a6a4b538c544ffadc39b8e0b00e25, retention until 2027-01-15) and tested image archive 17037509504 (retention until 2026-12-23) were reported by GitHub. The publication job verified the downloaded signed inventory. These records are based on observed CI steps/logs and artifact metadata, not independent downloads or a second verifier.
+
+Release remains unauthorized (explicit `release_authorized: false`). No production deployment, stable tag or promotion occurred. Earlier failed runs are not eligible for promotion. Registry-digest-bound SBOM attestations, full CycloneDX schema validation, independent signature/provenance verification, admission policy, reproducible OS package snapshot and production-specific acceptance remain open. This is SLSA v1 provenance evidence, not a certified SLSA maturity level.
+
 ## Acceptance
 
 - Clean checkout installs without modifying lockfiles.
