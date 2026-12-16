@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ChangeEvent } from "react";
-import { Check, CircleAlert, FileSearch, FileUp, LoaderCircle } from "lucide-react";
+import { Check, CircleExclamationPoint, FileSearch, FileUp, LoaderCircle } from "lucide-react";
 
 import type { EvidenceSource } from "@/lib/evidence";
 import { isPdfReview, validatePdfUpload } from "@/lib/document";
@@ -108,7 +108,7 @@ export function PdfDocumentImport({ claim, onUse }: Props) {
       <p className="panel-subtitle" id="pdf-import-hint">
         Candidate ranking uses keyword overlap, not an AI confidence score.
       </p>
-      {error && <div className="alert" role="alert"><CircleAlert size={16} />{error}</div>}
+      {error && <div className="alert" role="alert"><CircleExclamationPoint size={16} />{error}</div>}
       {result && <div aria-live="polite" className="pdf-retrieval-result">
         <p className="pdf-summary">
           <strong>{result.title}</strong> — {result.text_page_count}/{result.page_count}

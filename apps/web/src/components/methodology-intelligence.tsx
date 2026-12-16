@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ClipboardCheck, CircleAlert, LoaderCircle } from "lucide-react";
+import { ClipboardCheck, CircleExclamationPoint, LoaderCircle } from "lucide-react";
 
 import { isMethodologyReport, METHODOLOGY_LABELS } from "@/lib/methodology";
 import type { MethodologyReport, MethodologyStatus } from "@/lib/methodology";
@@ -125,7 +125,7 @@ export function MethodologyIntelligence({ projectId, entries }: Props) {
         {pending ? "Reviewing saved excerpts…" : "Review study methodology with AI"}
       </button>
       {error && <p role="alert" className="alert">
-        <CircleAlert size={15} />{error}
+        <CircleExclamationPoint size={15} />{error}
       </p>}
       {report && (
         <div className="methodology-report" aria-live="polite">

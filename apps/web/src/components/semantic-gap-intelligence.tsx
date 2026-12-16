@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { BrainCircuit, CircleAlert, FileSearch, LoaderCircle } from "lucide-react";
+import { BrainCircuit, CircleExclamationPoint, FileSearch, LoaderCircle } from "lucide-react";
 
 import { isSemanticGapReport, SEMANTIC_LABELS } from "@/lib/semantic";
 import type { SemanticGapReport } from "@/lib/semantic";
@@ -103,7 +103,7 @@ export function SemanticGapIntelligence({
         {pending ? <LoaderCircle size={15} className="spinner" /> : <FileSearch size={15} />}
         {pending ? "Analyzing selected quotations…" : "Compare scientific content with AI"}
       </button>
-      {error && <p role="alert" className="alert"><CircleAlert size={15} />{error}</p>}
+      {error && <p role="alert" className="alert"><CircleExclamationPoint size={15} />{error}</p>}
       {report && (
         <section className="semantic-comparison-results" aria-live="polite">
           <p className="panel-subtitle">Model: {report.model}</p>
