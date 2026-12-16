@@ -350,9 +350,21 @@ No image signing or provenance ran. A partial unsigned API candidate may
 remain in GHCR. Do not promote it.
 
 The next increment exposes fixed validation failure reasons without
-printing untrusted registry bodies or credentials. The exact rejected
-manifest field is not yet known. No accepted manifest formats or digest
-checks are relaxed.
+printing untrusted registry bodies or credentials. The historical tag was inspected without credentials in PR run
+49875040688: it returned an index rather than a single-platform manifest.
+This mutable-tag observation is consistent with the original immutable
+manifest rejection; it is not independent verification of the original
+digest. The temporary read-only probe is removed before merge.
+
+The follow-up explicitly checks both loaded images are linux/amd64 before
+any push and uses Docker API 1.46+ `docker push --platform linux/amd64`
+to publish the tested platform rather than its parent index. Docker's
+platform-specific push does not preserve index-associated attestations;
+the separate explicit Cosign and SLSA steps remain mandatory. The original
+local config ID, strict manifest media type, layer digest and post-pull ID
+checks are unchanged. No fallback to a different platform or index is
+allowed. A fresh full CI and protected-main live run are required.
+Other architectures are not authorized by this increment.
 
 ## Acceptance
 

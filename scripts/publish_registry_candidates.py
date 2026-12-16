@@ -11,6 +11,7 @@ from generate_ci_sboms import IMAGE_ID, IMAGES, image_id
 from verify_ci_sboms import verify_inventory
 
 REPOSITORY = "ghcr.io/ipekgulsencelik/evidenceos-"
+PLATFORM = "linux/amd64"
 MEDIA_TYPES = {
     "application/vnd.oci.image.manifest.v1+json",
     "application/vnd.docker.distribution.manifest.v2+json",
@@ -65,6 +66,20 @@ def run(args: list[str], timeout: int = 120, *, stage: str) -> str:
         raise
 
 
+def require_tested_platform(tag: str) -> None:
+    platform = run(["docker", "image", "inspect", "--format",
+                    "{{.Os}}/{{.Architecture}}", tag],
+                   stage="inspect loaded platform").strip()
+    if platform != PLATFORM:
+        raise RegistryValidationError("loaded image platform is not linux/amd64")
+
+
+def push_candidate(candidate: str, key: str) -> str:
+    # Docker API 1.46+: push only the tested platform, never the index.
+    return run(["docker", "push", "--platform", PLATFORM, candidate], 600,
+               stage=f"{key}: push")
+
+
 def main() -> int:
     import os
     if len(sys.argv) != 2:
@@ -87,6 +102,7 @@ def main() -> int:
         by_tag = {record["image"]: record["local_image_id"] for record in records}
         # Verify both loaded images before publishing either one.
         for tag, _ in IMAGES.values():
+            require_tested_platform(tag)
             if image_id(tag) != by_tag[tag]:
                 raise RegistryValidationError("loaded image ID mismatch")
         results = {}
@@ -94,7 +110,7 @@ def main() -> int:
             name = REPOSITORY + key
             candidate = f"{name}:candidate-{commit}-{run_id}-{attempt}"
             run(["docker", "tag", tag, candidate], stage=f"{key}: tag")
-            output = run(["docker", "push", candidate], 600, stage=f"{key}: push")
+            output = push_candidate(candidate, key)
             print(f"Registry step: {key}: parse push digest", file=sys.stderr, flush=True)
             digest = parse_push_digest(output)
             immutable = f"{name}@{digest}"
