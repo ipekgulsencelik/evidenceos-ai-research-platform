@@ -6,7 +6,10 @@ import unittest
 from contextlib import redirect_stderr
 from unittest.mock import patch
 
-from publish_registry_candidates import parse_push_digest, run, validate_registry_manifest
+from publish_registry_candidates import (
+    RegistryValidationError, parse_push_digest, push_candidate, require_tested_platform,
+    run, validate_registry_manifest,
+)
 
 
 class RegistryBindingTests(unittest.TestCase):
@@ -40,6 +43,42 @@ class RegistryBindingTests(unittest.TestCase):
                 run(args, 600, stage="web: pull immutable digest")
         self.assertIn("Registry step timed out: web: pull immutable digest", stderr.getvalue())
         self.assertNotIn("not-logged", stderr.getvalue())
+
+    def test_fixed_validation_reasons(self):
+        for field, value, reason in (
+            ("mediaType", "application/vnd.oci.image.index.v1+json", "expected single-platform image manifest"),
+            ("mediaType", [], "expected single-platform image manifest"),
+            ("config", {"digest": self.digest}, "registry config does not match tested image"),
+            ("layers", [], "missing layers"),
+        ):
+            with self.subTest(field=field, value=value):
+                data = copy.deepcopy(self.manifest)
+                data[field] = value
+                with self.assertRaisesRegex(RegistryValidationError, reason):
+                    validate_registry_manifest(data, self.local)
+
+    def test_push_selects_only_tested_platform(self):
+        with patch("publish_registry_candidates.run", return_value="output") as command:
+            self.assertEqual(push_candidate("candidate", "api"), "output")
+        command.assert_called_once_with(
+            ["docker", "push", "--platform", "linux/amd64", "candidate"], 600,
+            stage="api: push",
+        )
+
+    def test_loaded_platform_must_match(self):
+        for platform in ("linux/amd64", "linux/arm64", "windows/amd64", ""):
+            with self.subTest(platform=platform):
+                with patch("publish_registry_candidates.run", return_value=platform + "\n") as command:
+                    if platform == "linux/amd64":
+                        require_tested_platform("local")
+                    else:
+                        with self.assertRaisesRegex(RegistryValidationError, "platform is not"):
+                            require_tested_platform("local")
+                    command.assert_called_once_with(
+                        ["docker", "image", "inspect", "--format",
+                         "{{.Os}}/{{.Architecture}}", "local"],
+                        stage="inspect loaded platform",
+                    )
 
     def test_valid_manifest(self):
         validate_registry_manifest(self.manifest, self.local)

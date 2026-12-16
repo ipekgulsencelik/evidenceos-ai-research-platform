@@ -341,6 +341,47 @@ cover failed and timed-out subprocess diagnostics. A new protected-main
 manual run after successful CI is required; no automatic retry or release
 promotion is introduced.
 
+### Second manual attempt
+
+Run 49873973166 passed all six prerequisite jobs. GHCR authentication,
+API candidate push, push digest parsing and immutable manifest inspection
+succeeded; manifest binding failed before the API pull or Web publication.
+No image signing or provenance ran. A partial unsigned API candidate may
+remain in GHCR. Do not promote it.
+
+The next increment exposes fixed validation failure reasons without
+printing untrusted registry bodies or credentials. The historical tag was inspected without credentials in PR run
+49875040688: it returned an index rather than a single-platform manifest.
+This mutable-tag observation is consistent with the original immutable
+manifest rejection; it is not independent verification of the original
+digest. The temporary read-only probe is removed before merge.
+
+The follow-up explicitly checks both loaded images are linux/amd64 before
+any push and uses Docker API 1.46+ `docker push --platform linux/amd64`
+to publish the tested platform rather than its parent index. Docker's
+platform-specific push does not preserve index-associated attestations;
+the separate explicit Cosign and SLSA steps remain mandatory. The original
+local config ID, strict manifest media type, layer digest and post-pull ID
+checks are unchanged. No fallback to a different platform or index is
+allowed. A fresh full CI and protected-main live run are required.
+Other architectures are not authorized by this increment.
+
+### December 16 Alpine package rollover during registry fix
+
+PR #146 run 49875800039 passed all four non-Docker jobs and built the
+API, but Web image build failed in apk resolution: its repository offered
+BusyBox and ssl_client 1.37.0-r34 instead of the pinned 1.37.0-r32.
+The resolver also reported the installed busybox-binsh dependency.
+Both runtime Dockerfiles now pin the observed newer versions to keep
+the shared package policy consistent. Other pins and base-image digests
+are unchanged. Matching transitive dependency availability and successful
+resolution for both images still require CI. The strict HIGH/CRITICAL
+gates remain unchanged; this change is not proof of a clean scan.
+No unrestricted upgrade, fallback, exemption or registry release is added.
+The platform-specific publication fix still requires a live run.
+Repeated upstream package rollover demonstrates the need for a reviewed
+immutable package snapshot strategy; it is not implemented here.
+
 ## Acceptance
 
 - Clean checkout installs without modifying lockfiles.

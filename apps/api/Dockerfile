@@ -22,7 +22,7 @@ RUN uv sync --locked --no-dev --no-editable
 FROM python-base AS runtime
 # Explicit Alpine security patch versions from the Web and API scans.
 RUN apk add --no-cache --upgrade \
-    busybox=1.37.0-r32 ssl_client=1.37.0-r32 \
+    busybox=1.37.0-r34 ssl_client=1.37.0-r34 \
     libcrypto3=3.5.10-r0 libssl3=3.5.10-r0 \
     krb5-libs=1.22.4-r0 sqlite-libs=3.54.1-r1
 ENV PYTHONDONTWRITEBYTECODE=1 \
