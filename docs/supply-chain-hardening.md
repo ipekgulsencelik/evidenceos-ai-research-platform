@@ -15,7 +15,7 @@ uv sync --locked
 uv run --locked pytest --cov=evidenceos --cov-fail-under=80
 ```
 
-Review registry origins, resolved versions and hashes before committing uv.lock. Update the API Dockerfile to copy the lockfile and use uv sync --locked --no-dev --no-editable. Update both Python CI jobs and cache keys to require the committed lockfile. Verify the full CI and both image builds. Do not enforce locked installs before a real resolver-generated lockfile is available.
+Review registry origins, resolved versions and hashes before committing uv.lock. Update the API Dockerfile to copy the lockfile and use uv sync --locked --no-dev --no-editable. Update all Python CI jobs and cache keys to require the committed lockfile. Verify the full CI and both image builds. Do not enforce locked installs before a real resolver-generated lockfile is available.
 
 ## A2: vulnerability and provenance gates
 
@@ -92,6 +92,33 @@ status-check names and GitHub Actions as the check source in the UI.
 Record the active ruleset and verify that a test PR with a failed check
 cannot merge and that a normal PR with all successful checks can merge.
 Do not use a direct push to main for this verification.
+
+## A5: Built container vulnerability gate
+
+The existing `docker` CI job scans the exact locally built
+`evidenceos-api:ci` and `evidenceos-web:ci` images after its existing
+integration and integrity checks. Aqua Trivy action v0.36.0 is pinned to
+upstream commit `ed142fd0673e97e23eac54620cfb913e5ce36c25`; its scanner
+version is explicitly v0.70.0. The action and its installer references
+were checked against upstream source; this is not an independent binary
+provenance attestation.
+
+The policy scans OS and library vulnerabilities, fails on HIGH or CRITICAL
+findings (including unfixed findings), and disables ignore-file exceptions.
+The local Docker image source is selected explicitly; no image is pushed.
+The second scan runs even if the first fails, unless CI is cancelled.
+Scanner setup, database downloads and scan errors also fail the job.
+Results are retained in CI logs; database freshness depends on the
+upstream advisory service. The scanner cache is disabled and the scan
+is time-bounded. No live research providers are contacted.
+
+Review both reports before merging. Remediate by reviewing base-image
+and locked dependency updates, or record a separately reviewed, narrowly
+scoped, expiring exception policy before any exception is introduced.
+No exception mechanism is added here. This gate is not an SBOM,
+registry digest attestation, signed provenance, secret scan or complete
+security assessment. The first successful CI result must be verified
+before marking this gate complete.
 
 ## Acceptance
 

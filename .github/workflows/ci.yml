@@ -338,3 +338,40 @@ jobs:
             echo "Intentionally incomplete release candidate was accepted" >&2
             exit 1
           fi
+
+      - name: Scan built API image for high and critical vulnerabilities
+        id: scan_api
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        env:
+          TRIVY_IMAGE_SRC: docker
+          TRIVY_IGNOREFILE: /dev/null
+        with:
+          version: 'v0.70.0'
+          scan-type: image
+          image-ref: evidenceos-api:ci
+          scanners: vuln
+          vuln-type: 'os,library'
+          severity: 'HIGH,CRITICAL'
+          ignore-unfixed: 'false'
+          exit-code: '1'
+          format: table
+          timeout: '8m0s'
+          cache: 'false'
+      - name: Scan built Web image for high and critical vulnerabilities
+        if: ${{ !cancelled() && (steps.scan_api.outcome == 'success' || steps.scan_api.outcome == 'failure') }}
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        env:
+          TRIVY_IMAGE_SRC: docker
+          TRIVY_IGNOREFILE: /dev/null
+        with:
+          version: 'v0.70.0'
+          scan-type: image
+          image-ref: evidenceos-web:ci
+          scanners: vuln
+          vuln-type: 'os,library'
+          severity: 'HIGH,CRITICAL'
+          ignore-unfixed: 'false'
+          exit-code: '1'
+          format: table
+          timeout: '8m0s'
+          cache: 'false'
