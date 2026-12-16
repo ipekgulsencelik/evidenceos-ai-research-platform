@@ -143,7 +143,7 @@ cd apps/web && npm ci && npm run check   # web: TypeScript and unit tests
 On Windows use `scripts/check.ps1` for the API checks.
 
 - **Reproducible installs:** Python dependencies are locked in `apps/api/uv.lock` and installed with `uv sync --locked`; web dependencies are locked in `apps/web/package-lock.json` and installed with `npm ci`.
-- **CI** (GitHub Actions) runs backend lint, strict typing and coverage, PostgreSQL and Redis integration, web TypeScript, tests and build, `npm audit`, a strict Python runtime dependency audit, container builds, HIGH/CRITICAL image vulnerability gates and synthetic operational checks. See the [verified baseline](VERIFICATION.md) and [supply-chain gates](docs/supply-chain-hardening.md).
+- **CI** (GitHub Actions) runs backend lint, strict typing and coverage, PostgreSQL and Redis integration, web TypeScript, tests and build, `npm audit`, a strict Python runtime dependency audit, container builds, HIGH/CRITICAL image vulnerability gates, CycloneDX image inventories and synthetic operational checks. See the [verified baseline](VERIFICATION.md) and [supply-chain gates](docs/supply-chain-hardening.md).
 - **Migrations** are additive Alembic revisions in `apps/api/migrations`; Docker Compose applies them before the API starts.
 
 ## Security and operational limits
