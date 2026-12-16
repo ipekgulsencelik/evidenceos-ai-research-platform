@@ -41,6 +41,20 @@ class VerifyInventoryTests(unittest.TestCase):
     def test_valid(self):
         verify_inventory(self.path, self.commit)
 
+    def test_v2_config_required_for_publication(self):
+        with self.assertRaises(ValueError):
+            verify_inventory(self.path, self.commit, require_config=True)
+        self.manifest["schema_version"] = 2
+        self.manifest["binding"] = "local_docker_id_and_platform_config_unattested"
+        for record in self.manifest["images"]:
+            record["config_digest"] = "sha256:" + "c" * 64
+        self.save()
+        verify_inventory(self.path, self.commit, require_config=True)
+        self.manifest["images"][0]["config_digest"] = "invalid"
+        self.save()
+        with self.assertRaises(ValueError):
+            verify_inventory(self.path, self.commit, require_config=True)
+
     def test_tampered_file(self):
         with (self.path / "api.cdx.json").open("ab") as f:
             f.write(b" ")

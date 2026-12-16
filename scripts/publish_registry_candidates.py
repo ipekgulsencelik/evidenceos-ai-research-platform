@@ -6,12 +6,12 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import tarfile
 
-from generate_ci_sboms import IMAGE_ID, IMAGES, image_id
+from generate_ci_sboms import IMAGE_ID, IMAGES, PLATFORM, image_config_digest, image_id
 from verify_ci_sboms import verify_inventory
 
 REPOSITORY = "ghcr.io/ipekgulsencelik/evidenceos-"
-PLATFORM = "linux/amd64"
 MEDIA_TYPES = {
     "application/vnd.oci.image.manifest.v1+json",
     "application/vnd.docker.distribution.manifest.v2+json",
@@ -22,8 +22,8 @@ class RegistryValidationError(ValueError):
     """Fixed, non-sensitive registry validation failure reason."""
 
 
-def validate_registry_manifest(manifest: object, local_id: str) -> None:
-    if not IMAGE_ID.fullmatch(local_id):
+def validate_registry_manifest(manifest: object, config_digest: str) -> None:
+    if not IMAGE_ID.fullmatch(config_digest):
         raise RegistryValidationError("invalid local ID")
     if not isinstance(manifest, dict) or manifest.get("schemaVersion") != 2:
         raise RegistryValidationError("invalid registry manifest")
@@ -31,7 +31,7 @@ def validate_registry_manifest(manifest: object, local_id: str) -> None:
     if not isinstance(media_type, str) or media_type not in MEDIA_TYPES:
         raise RegistryValidationError("expected single-platform image manifest")
     config = manifest.get("config")
-    if not isinstance(config, dict) or config.get("digest") != local_id:
+    if not isinstance(config, dict) or config.get("digest") != config_digest:
         raise RegistryValidationError("registry config does not match tested image")
     layers = manifest.get("layers")
     if not isinstance(layers, list) or not layers:
@@ -97,14 +97,17 @@ def main() -> int:
         print("Registry publication policy rejected", file=sys.stderr)
         return 1
     try:
-        verify_inventory(directory, commit)
+        verify_inventory(directory, commit, require_config=True)
         records = json.loads((directory / "manifest.json").read_bytes())["images"]
         by_tag = {record["image"]: record["local_image_id"] for record in records}
+        configs = {record["image"]: record["config_digest"] for record in records}
         # Verify both loaded images before publishing either one.
         for tag, _ in IMAGES.values():
             require_tested_platform(tag)
             if image_id(tag) != by_tag[tag]:
                 raise RegistryValidationError("loaded image ID mismatch")
+            if image_config_digest(tag) != configs[tag] or image_id(tag) != by_tag[tag]:
+                raise RegistryValidationError("loaded platform config mismatch")
         results = {}
         for key, (tag, _) in IMAGES.items():
             name = REPOSITORY + key
@@ -118,12 +121,13 @@ def main() -> int:
                       stage=f"{key}: inspect immutable manifest")
             print(f"Registry step: {key}: validate manifest binding",
                   file=sys.stderr, flush=True)
-            validate_registry_manifest(json.loads(raw), by_tag[tag])
+            validate_registry_manifest(json.loads(raw), configs[tag])
             run(["docker", "pull", immutable], 600, stage=f"{key}: pull immutable digest")
-            print(f"Registry step: {key}: validate pulled config ID",
+            print(f"Registry step: {key}: validate pulled config digest",
                   file=sys.stderr, flush=True)
-            if image_id(immutable) != by_tag[tag]:
-                raise RegistryValidationError("registry pull ID mismatch")
+            require_tested_platform(immutable)
+            if image_config_digest(immutable) != configs[tag]:
+                raise RegistryValidationError("registry pull config digest mismatch")
             results[key] = digest
         with Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8") as stream:
             for key, digest in results.items():
@@ -132,7 +136,7 @@ def main() -> int:
     except RegistryValidationError as exc:
         print(f"Registry validation failed: {exc}", file=sys.stderr, flush=True)
         return 1
-    except (OSError, ValueError, subprocess.SubprocessError, RecursionError):
+    except (OSError, ValueError, subprocess.SubprocessError, tarfile.TarError, RecursionError):
         print("Registry candidate publication or binding failed", file=sys.stderr)
         return 1
     return 0
