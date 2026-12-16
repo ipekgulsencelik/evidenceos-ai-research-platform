@@ -174,6 +174,8 @@ Deliverables and acceptance criteria: [master roadmap](docs/roadmap.md).
 
 ## Documentation
 
+The full topic index of every guide is in [`docs/README.md`](docs/README.md).
+
 - **Features:** [PDF intelligence](docs/pdf-document-intelligence.md) · [evidence review](docs/evidence-review.md) · [literature intelligence](docs/scientific-literature-intelligence.md) · [review quality](docs/literature-review-quality.md) · [workspace](docs/research-workspace.md) · [library and gaps](docs/research-library-gap-analysis.md) · [semantic gaps](docs/semantic-research-gap-intelligence.md) · [methodology](docs/research-methodology-intelligence.md) · [quality and bias](docs/research-quality-bias-intelligence.md) · [bibliography export](docs/bibliography-export.md)
 - **Identity and access:** [security modes](docs/security-foundation.md) · [OIDC browser login](docs/oidc-browser-pkce.md) · [OIDC resource server](docs/oidc-resource-server.md) · [RBAC and audit](docs/project-rbac-audit-foundation.md) · [project members](docs/owner-managed-project-memberships.md) · [local OIDC staging](docs/isolated-local-oidc-staging.md) · [real-provider E2E](docs/oidc-real-provider-e2e.md) · [rate-limit acceptance](docs/oidc-rate-limit-acceptance.md)
 - **API hardening:** [rate limits](docs/api-distributed-rate-limits.md) · [request body guard](docs/api-request-body-guard.md) · [observability](docs/api-observability-foundation.md) · [browser security headers](docs/browser-security-headers.md) · [HTTPS ingress reference](docs/https-ingress-reference.md)
