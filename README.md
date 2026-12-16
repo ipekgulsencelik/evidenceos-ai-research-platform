@@ -1,5 +1,7 @@
 # EvidenceOS — Research Intelligence Platform
 
+**English** · [Türkçe](README.tr.md)
+
 EvidenceOS is a source-grounded academic research assistant: OpenAlex search, Crossref DOI checking, PDF passage retrieval and literature analysis, persistent research projects, and optional, consent-gated AI-assisted reviews. Every AI-assisted output is tied to exact quotations from the source PDF and is meant for human verification.
 
 > [!WARNING]
