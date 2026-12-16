@@ -4,7 +4,7 @@ Status: partially implemented. No production release authorization.
 
 ## A1: Python dependency reproducibility
 
-Status: lockfile committed and enforced (`uv sync --locked`) in both Python CI jobs, `scripts/check.*` and the API Dockerfile. The December 2 main baseline passed full CI, including locked installs and image builds; see [VERIFICATION.md](../VERIFICATION.md). Independent registry-origin and hash review remains pending.
+Status: lockfile committed and enforced (`uv sync --locked`) in the Python CI jobs, `scripts/check.*` and the API Dockerfile. The December 2 main baseline passed full CI, including locked installs and image builds; see [VERIFICATION.md](../VERIFICATION.md). Independent registry-origin and hash review remains pending.
 
 On a trusted machine with package registry access, run from apps/api:
 
@@ -37,7 +37,7 @@ ignored and are upgraded in their own reviewed PR, and `@playwright/test`
 minor updates are ignored because each Playwright release supports specific
 CI runner images. CI installs the same uv version as the API image (`setup-uv` `version`), and
 the `quality` job fails if it differs from `apps/api/Dockerfile`; Dependabot
-bumps the Dockerfile only, so update both CI jobs in the same PR. Image references embedded in
+bumps the Dockerfile only, so update all Python CI jobs in the same PR. Image references embedded in
 workflow `run:` steps and scripts are not covered by Dependabot and must be
 updated together with the matching Compose/CI service pin. Pins were
 resolved from the upstream registries, not independently re-verified;
@@ -52,6 +52,46 @@ alerts cover the locked manifests only and are not an image vulnerability
 scan.
 
 Audit locked Python dependencies and both built container images; preserve findings and require accountable, expiring exceptions for unresolved high/critical findings. Generate SBOMs tied to the exact candidate image digests. Pin base images and CI actions to independently verified immutable references. Verify provenance and signatures before promotion. Local image ID checks alone are insufficient.
+
+## A3: Python runtime dependency audit
+
+The `python-dependency-audit` CI job installs only locked runtime dependencies
+on Linux/Python 3.12, excluding the local project, and runs PyPA
+`pip-audit==2.10.1` against that environment from an isolated uv tool
+environment. Known advisories, skipped package audits (strict mode), or a
+scanner failure fail the job. There are no blanket vulnerability exceptions.
+The scanner's own transitive dependencies are not locked by this increment.
+The job does not audit development dependencies, other platform variants,
+OS packages, or container images. It requires network access to package
+registries and the advisory service; it does not transmit research data.
+
+Review the actual CI log before marking this gate verified. Resolve findings
+through a reviewed lockfile update; do not suppress an advisory or bypass a
+failed audit to merge. Image scans, artifact SBOMs and provenance remain open.
+
+## A4: Main branch governance (operator action required)
+
+The repository's `main` branch was unprotected at the 2026-12-16 review.
+This document does not change GitHub settings. In Settings → Rules → Rulesets,
+create an active branch ruleset targeting the default branch (or use branch
+protection). Require a pull request and the following CI job checks after
+they have appeared in GitHub:
+
+- `quality`
+- `postgres-integration`
+- `web`
+- `docker`
+- `python-dependency-audit`
+
+Require the branch to be up to date before merging, block force pushes and
+branch deletion, and avoid routine administrator bypass. For the current
+single-maintainer workflow, do not require an independent reviewer until a
+second eligible reviewer is available; this is not an independent review
+policy. Revisit that exception before an external pilot. Confirm exact
+status-check names and GitHub Actions as the check source in the UI.
+Record the active ruleset and verify that a test PR with a failed check
+cannot merge and that a normal PR with all successful checks can merge.
+Do not use a direct push to main for this verification.
 
 ## Acceptance
 
