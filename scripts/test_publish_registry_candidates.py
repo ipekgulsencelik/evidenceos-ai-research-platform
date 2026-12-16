@@ -1,8 +1,12 @@
 """Offline registry binding checks; never connect to a registry."""
 import copy
+import io
+import subprocess
 import unittest
+from contextlib import redirect_stderr
+from unittest.mock import patch
 
-from publish_registry_candidates import parse_push_digest, validate_registry_manifest
+from publish_registry_candidates import parse_push_digest, run, validate_registry_manifest
 
 
 class RegistryBindingTests(unittest.TestCase):
@@ -15,6 +19,27 @@ class RegistryBindingTests(unittest.TestCase):
             "config": {"digest": self.local},
             "layers": [{"digest": self.digest}],
         }
+
+    def test_registry_command_failure_reports_stage_without_captured_output(self):
+        args = ["docker", "push", "not-logged"]
+        failure = subprocess.CalledProcessError(1, args, output="private-output")
+        stderr = io.StringIO()
+        with patch("publish_registry_candidates.subprocess.run", side_effect=failure):
+            with redirect_stderr(stderr), self.assertRaises(subprocess.CalledProcessError):
+                run(args, 600, stage="api: push")
+        self.assertIn("Registry step failed: api: push (exit 1)", stderr.getvalue())
+        self.assertNotIn("private-output", stderr.getvalue())
+        self.assertNotIn("not-logged", stderr.getvalue())
+
+    def test_registry_command_timeout_reports_stage(self):
+        args = ["docker", "pull", "not-logged"]
+        stderr = io.StringIO()
+        with patch("publish_registry_candidates.subprocess.run",
+                   side_effect=subprocess.TimeoutExpired(args, 600)):
+            with redirect_stderr(stderr), self.assertRaises(subprocess.TimeoutExpired):
+                run(args, 600, stage="web: pull immutable digest")
+        self.assertIn("Registry step timed out: web: pull immutable digest", stderr.getvalue())
+        self.assertNotIn("not-logged", stderr.getvalue())
 
     def test_valid_manifest(self):
         validate_registry_manifest(self.manifest, self.local)
