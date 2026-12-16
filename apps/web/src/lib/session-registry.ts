@@ -182,7 +182,9 @@ export function sessionReconnectStrategy(retries: number, connectedOnce: boolean
 }
 
 let registryPromise: Promise<RedisSessionRegistry> | undefined;
-let registryClient: ReturnType<typeof createClient> | undefined;
+// Only the connection state is read from the cached client; the registry
+// itself goes through SessionRedisCommands.
+let registryClient: Pick<ReturnType<typeof createClient>, "isOpen"> | undefined;
 
 /** Reuse the connection across requests; missing/failed storage fails closed. */
 export async function getSessionRegistry(): Promise<RedisSessionRegistry> {
