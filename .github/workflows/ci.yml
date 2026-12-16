@@ -28,8 +28,9 @@ jobs:
         run: |
           image=$(sed -nE 's#^FROM ghcr\.io/astral-sh/uv:([0-9.]+)@.*#\1#p' Dockerfile)
           actual=$(uv --version | awk '{print $2}')
+          test "$(grep -Fc '          version: "'"$actual"'"' ../../.github/workflows/ci.yml)" -eq 3
           if [ -z "$image" ] || [ "$image" != "$actual" ]; then
-            echo "::error::CI uv '$actual' differs from apps/api/Dockerfile uv '$image'; update setup-uv 'version' in both CI jobs together with the Dockerfile"
+            echo "::error::CI uv '$actual' differs from apps/api/Dockerfile uv '$image'; update setup-uv 'version' in all Python CI jobs together with the Dockerfile"
             exit 1
           fi
           echo "uv $actual matches apps/api/Dockerfile"
@@ -71,6 +72,29 @@ jobs:
             sleep 1
           done
           EVIDENCEOS_RATE_LIMIT_TEST_URL=redis://127.0.0.1:16379 EVIDENCEOS_RATE_LIMIT_TEST_PASSWORD=ci-only-rate-limit-password-01234567890123456789 uv run pytest -m integration tests/test_rate_limit_redis.py
+
+  python-dependency-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: apps/api
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.10.12" # keep equal to the quality job and API image
+      - name: Install locked Python runtime dependencies only
+        run: |
+          uv python install 3.12
+          uv sync --locked --no-dev --no-install-project --python 3.12
+      - name: Audit installed runtime packages against PyPI advisories
+        run: |
+          site_packages=$(.venv/bin/python -c 'import sysconfig; print(sysconfig.get_path("purelib"))')
+          .venv/bin/python -c 'from importlib.metadata import version; print("FastAPI", version("fastapi"))'
+          uvx --python 3.12 --from pip-audit==2.10.1 pip-audit --strict --progress-spinner off --path "$site_packages"
 
   postgres-integration:
     runs-on: ubuntu-latest
