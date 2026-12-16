@@ -160,6 +160,24 @@ published fixed version. No waiver, CVE ignore or change to the gate
 is authorized by this increment. Re-run the complete CI and record
 remaining findings before considering any release.
 
+### Experimental Alpine API candidate (not approved)
+
+This child PR of #138 evaluates Python 3.12 on Alpine 3.24/musl.
+The committed lockfile contains musllinux wheels for key native
+dependencies (asyncpg, cryptography, cffi, greenlet, pydantic-core,
+SQLAlchemy and MarkupSafe). Runtime compatibility is not established
+by wheel availability alone.
+
+The experiment resolves the official Python image index in CI, logs
+its digest, and passes that exact reference into the Docker build.
+This is an experiment-only mutable tag resolution; a reviewed literal
+digest must be committed before adoption in #138. The candidate keeps
+the non-root UID, removes uv from runtime, uses the verified Alpine
+package version constraints, and checks file writability using Python
+instead of GNU find. All existing integration, resource and Trivy gates
+remain required. The normal Compose build is not supported until a
+literal base reference is restored. No production release authorization.
+
 ## Acceptance
 
 - Clean checkout installs without modifying lockfiles.
