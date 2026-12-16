@@ -178,6 +178,8 @@ jobs:
 
   docker:
     runs-on: ubuntu-latest
+    outputs:
+      sbom_artifact_name: ${{ steps.sbom_name.outputs.name }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Validate Compose and protected Redis service
@@ -391,13 +393,64 @@ jobs:
         run: |
           python -m unittest discover -s scripts -p 'test_generate_ci_sboms.py' -v
           python scripts/generate_ci_sboms.py "$RUNNER_TEMP/evidenceos-sboms"
+          python -m unittest discover -s scripts -p 'test_verify_ci_sboms.py' -v
+          python scripts/verify_ci_sboms.py "$RUNNER_TEMP/evidenceos-sboms"
+      - name: Record inventory artifact name
+        id: sbom_name
+        run: echo "name=evidenceos-sboms-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
       - name: Upload validated local image inventories
+        id: sbom_upload
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: evidenceos-sboms-${{ github.run_id }}-${{ github.run_attempt }}
+          name: ${{ steps.sbom_name.outputs.name }}
           path: |
             ${{ runner.temp }}/evidenceos-sboms/api.cdx.json
             ${{ runner.temp }}/evidenceos-sboms/web.cdx.json
             ${{ runner.temp }}/evidenceos-sboms/manifest.json
+          if-no-files-found: error
+          retention-days: 30
+
+  sign-sbom:
+    # Never grant OIDC signing credentials to pull requests.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'ipekgulsencelik/evidenceos-ai-research-platform'
+    needs: [quality, postgres-integration, python-dependency-audit, web, docker]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: ${{ needs.docker.outputs.sbom_artifact_name }}
+          path: ${{ runner.temp }}/evidenceos-sboms
+      - name: Verify downloaded inventory against main commit
+        run: python scripts/verify_ci_sboms.py "$RUNNER_TEMP/evidenceos-sboms"
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          cosign-release: 'v3.1.6'
+      - name: Sign inventory manifest with GitHub OIDC and verify identity
+        run: |
+          dir="$RUNNER_TEMP/evidenceos-sboms"
+          bundle="$RUNNER_TEMP/manifest.sigstore.json"
+          cosign sign-blob --yes --oidc-provider github-actions --bundle "$bundle" "$dir/manifest.json"
+          cosign verify-blob --bundle "$bundle" \
+            --certificate-identity "https://github.com/ipekgulsencelik/evidenceos-ai-research-platform/.github/workflows/ci.yml@refs/heads/main" \
+            --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
+            --certificate-github-workflow-sha "$GITHUB_SHA" \
+            "$dir/manifest.json"
+          python scripts/verify_ci_sboms.py "$dir"
+      - name: Upload signed inventory and Sigstore verification bundle
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: evidenceos-signed-sboms-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/evidenceos-sboms/api.cdx.json
+            ${{ runner.temp }}/evidenceos-sboms/web.cdx.json
+            ${{ runner.temp }}/evidenceos-sboms/manifest.json
+            ${{ runner.temp }}/manifest.sigstore.json
           if-no-files-found: error
           retention-days: 30

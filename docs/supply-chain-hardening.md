@@ -246,6 +246,37 @@ unsigned CI manifest is not a signed provenance attestation. Registry
 binding, independent schema validation and signed promotion evidence
 remain separate gates. Verify actual CI artifacts before acceptance.
 
+## A7: Keyless signing of local SBOM evidence
+
+The separate `sign-sbom` job runs only on a push to this repository's
+main branch after all five CI jobs succeed. PRs do not receive signing
+permissions; their Docker job runs offline manifest verification tests
+and validates the generated bundle. The signing job downloads the exact
+named artifact from its Docker dependency in the same run, checks its
+expected commit, file set, component counts and SHA-256 hashes, then
+signs the manifest using Cosign v3.1.6, installed by a commit-pinned
+Sigstore action. The version was selected from upstream security releases.
+
+The keyless signature uses GitHub OIDC, Fulcio and public Sigstore
+transparency services. Repository/workflow identity and signature evidence
+may be publicly visible; the manifest contains only public project build
+metadata, not credentials or research data. Verification requires the
+exact main CI workflow identity, GitHub issuer and expected workflow SHA.
+No verification bypass is enabled. The signed artifact includes the
+two SBOMs, manifest and Sigstore bundle and expires after 30 days.
+No persistent signing key, registry publication or deployment is added.
+
+For independent verification, place the three original inventory files
+in a directory without the Sigstore bundle; keep the bundle alongside it.
+Run `cosign verify-blob --bundle manifest.sigstore.json --certificate-identity https://github.com/ipekgulsencelik/evidenceos-ai-research-platform/.github/workflows/ci.yml@refs/heads/main --certificate-oidc-issuer https://token.actions.githubusercontent.com --certificate-github-workflow-sha EXPECTED_SHA inventory/manifest.json`,
+then run `GITHUB_SHA=EXPECTED_SHA python scripts/verify_ci_sboms.py inventory`.
+Obtain EXPECTED_SHA independently from the trusted CI run. This signs
+local inventory evidence, not OCI registry images or SLSA provenance.
+Full schema validation and registry digest binding remain open. PR CI
+cannot validate live keyless signing: verify the first main push signing
+job and its artifact separately. Main branch protection is still required
+for meaningful governance of the signing identity.
+
 ## Acceptance
 
 - Clean checkout installs without modifying lockfiles.
