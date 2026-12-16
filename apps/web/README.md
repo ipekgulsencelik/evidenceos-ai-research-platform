@@ -45,6 +45,10 @@ Local development only by default. Optional OIDC Authorization Code + PKCE, encr
 
 The npm lockfile is committed; CI and Docker use `npm ci` for reproducible installs.
 
+The session registry and refresh lock use node-redis 6, which speaks the RESP3
+protocol by default and therefore needs **Redis 6 or newer**. Compose and CI
+use Redis 7; a managed Redis chosen for a deployment must support RESP3.
+
 ## PDF evidence candidate retrieval
 
 Enter a claim and select a searchable PDF in Import evidence passages from PDF.

@@ -1,5 +1,17 @@
 # EvidenceOS verification record
 
+## Verified main baseline — 2026-12-16
+
+Source commit: `88c168752a4e4c3ae6b341fdb95492053531c396`.
+[CI run 49839668230](https://github.com/ipekgulsencelik/evidenceos-ai-research-platform/actions/runs/49839668230) passed all four jobs (quality, postgres-integration, web, docker).
+
+- Backend: 385 passed, 16 skipped, 1 warning (a deliberately short HMAC key in an OIDC rejection test); branch-inclusive coverage 91.95% (minimum 80%). Ruff lint and format and strict mypy 2.4.1 (147 source files) passed. The separate Redis rate-limit integration and synthetic load and resilience runs passed.
+- PostgreSQL integration: 14 passed; Alembic migrations through 0008 succeeded.
+- Web: 152 unit tests and 2 separate Redis session integration tests passed, production build succeeded and the citation-library browser test passed. npm audit reported zero vulnerabilities for this run.
+- Docker job passed, including image builds, the API runtime-user write check, loopback ingress checks and synthetic recovery, alerting and release checks.
+- Covers the review fixes and dependency upgrades merged since December 2: pypdf 7, redis-py 8, node-redis 6 (RESP3), mypy 2, lucide-react 1, the httpx2 test client and Keycloak 26.8.3 for local staging.
+- Real OIDC provider acceptance of the changed session handling (sign-in timeout, refresh lock, previous-session revocation) is still unverified; the separate `oidc-provider-e2e` workflow was not run.
+
 ## Verified main baseline — 2026-12-02 (journal preview)
 
 Source commit: `9325ce9d3f161993dc67535169b837443d54504a`.
